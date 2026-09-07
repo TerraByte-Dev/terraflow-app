@@ -13,34 +13,38 @@
    --accent / --accent2 / --ink / --accent-deep recolour. This is the house rule;
    TerraFlow does not get a light mode, and the upstream light Hub is gone.
 
-   IDENTITY — TerraFlow is SIGNAL CYAN.
-   TerraPlayer is phosphor green (a media player's CRT). TerraClip is amber (a
-   tape deck's VU meter). TerraFlow is a voice tool, so it reads as a radio
-   transmitter: cyan carrier, green as the confirming second channel. #00E5FF is
-   TerraPlayer's own --accent2, which is why it lands as "same family" on sight
-   rather than as a fourth invented hue.
+   IDENTITY — TerraFlow is PHOSPHOR GREEN, the house default.
+   This is TerraPlayer's palette verbatim (#00FF88 / #9bf5b8 / #1f5e3a), because
+   "my TerraByte theme" means the green-phosphor mainframe look, not a per-app
+   hue. The cyan this file used to default to survives as the `signal` theme
+   below for anyone who wants it.
+
+   RESTRAINT IS THE POINT. In TerraPlayer most of the UI is DIM ink; the bright
+   accent is reserved for the active row, the wordmark and live meters. Glowing
+   everything is the same as glowing nothing — if you are reaching for
+   .phosphor-glow on a third element in one view, stop.
 ═══════════════════════════════════════════════════════════════════════════════ */
 
 :root {
   color-scheme: dark;
 
   /* THEMED — the only four colour tokens a [data-theme] block may override.
-     :root IS the "signal" theme, which is why it has no block below. */
-  --accent:      #00E5FF;  --accent-rgb:  0 229 255;   /* carrier: live mic, focus, active nav */
-  --accent2:     #00FF88;  --accent2-rgb: 0 255 136;   /* second channel: confirmations, WPM, streak */
-  --ink:         #9fe8f5;  --ink-rgb:     159 232 245; /* body text — cyan-tinted, never pure white */
-  --accent-deep: #1f5a6e;                              /* dim accent: axis labels, disabled, gauge track */
+     :root IS the "phosphor" theme, which is why it has no block below. */
+  --accent:      #00FF88;  --accent-rgb:  0 255 136;   /* live mic, focus, active nav, meters */
+  --accent2:     #00E5FF;  --accent2-rgb: 0 229 255;   /* second channel: clock, confirmations, stats */
+  --ink:         #9bf5b8;  --ink-rgb:     155 245 184; /* body text — dim phosphor, never pure white */
+  --accent-deep: #1f5e3a;                              /* dim accent: labels, disabled, gauge track */
 
   /* CONSTANT across themes — the void the phosphor sits on. */
   --bg-0:   #000000;  /* the void: page + overlay ground */
-  --bg-1:   #020405;  /* raised panels: sidebar, cards, popovers */
-  --bg-2:   #050a0c;  /* hover / a panel on a panel */
-  --bg-lcd: #01080a;  /* LCD readout surface (see .lcd-panel) */
+  --bg-1:   #020503;  /* raised panels: sidebar, cards, popovers */
+  --bg-2:   #04090a;  /* hover / a panel on a panel */
+  --bg-lcd: #020a05;  /* LCD readout surface (see .lcd-panel) */
 
   /* Ink ON an accent fill. Fixed, not themed — one near-black clears 4.5:1 on
      all twelve accents, so it never needs a per-theme value. Consumers are the
      primary button, the record dot, and the active segmented-control thumb. */
-  --on-accent: #00151a;
+  --on-accent: #00140a;
 
   /* SEMANTICS — deliberately theme-invariant. "red = recording/destructive" is
      learned once; a red that slides per theme is worse than one that briefly
@@ -51,8 +55,8 @@
   --amber: #ffb224;
 
   /* Rules and washes, derived so they recolour with the accent. */
-  --rule:      rgb(var(--accent-rgb) / 0.20);
-  --rule-dim:  rgb(var(--accent-rgb) / 0.08);
+  --rule:      rgb(var(--accent-rgb) / 0.14);
+  --rule-dim:  rgb(var(--accent-rgb) / 0.06);
   --ink-dim:   rgb(var(--ink-rgb) / 0.55);
   --ink-faint: rgb(var(--ink-rgb) / 0.30);
 
@@ -70,7 +74,7 @@
 
 /* The twelve. Names match TerraPlayer's exactly, so a theme a TerraByte user
    already picked in one app means the same thing here. */
-html[data-theme="phosphor"]    { --accent:#00FF88; --accent-rgb:0 255 136;   --accent2:#00E5FF; --accent2-rgb:0 229 255;   --ink:#9bf5b8; --ink-rgb:155 245 184; --accent-deep:#1f5e3a; }
+html[data-theme="signal"]      { --accent:#00E5FF; --accent-rgb:0 229 255;   --accent2:#00FF88; --accent2-rgb:0 255 136;   --ink:#9fe8f5; --ink-rgb:159 232 245; --accent-deep:#1f5a6e; }
 html[data-theme="matrix"]      { --accent:#39FF14; --accent-rgb:57 255 20;   --accent2:#ADFF2F; --accent2-rgb:173 255 47;  --ink:#9DFF8F; --ink-rgb:157 255 143; --accent-deep:#1f6e22; }
 html[data-theme="ice"]         { --accent:#6FE6FF; --accent-rgb:111 230 255; --accent2:#A8F2FF; --accent2-rgb:168 242 255; --ink:#BFEFFF; --ink-rgb:191 239 255; --accent-deep:#2a6b80; }
 html[data-theme="aqua"]        { --accent:#1EE8C4; --accent-rgb:30 232 196;  --accent2:#78F5DC; --accent2-rgb:120 245 220; --ink:#9DEFDF; --ink-rgb:157 239 223; --accent-deep:#1d6e60; }
@@ -165,7 +169,7 @@ body.overlay { background: transparent; overflow: hidden; }
   gap: 6px;
   border-radius: var(--radius);
   color: var(--ink);
-  background: linear-gradient(180deg, #101a1d 0%, #04080a 100%);
+  background: linear-gradient(180deg, #16201b 0%, #060a07 100%);
   border: 1px solid rgb(var(--ink-rgb) / 0.10);
   box-shadow:
     inset 0 1px 0 rgb(var(--ink-rgb) / 0.06),

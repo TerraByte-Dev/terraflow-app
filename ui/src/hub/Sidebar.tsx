@@ -33,7 +33,6 @@ function NavItem({ item, active, onClick }: { item: NavDef; active: boolean; onC
   return (
     <button
       onClick={onClick}
-      className={active ? "phosphor-glow" : undefined}
       style={{
         display: "flex",
         alignItems: "center",
@@ -43,9 +42,9 @@ function NavItem({ item, active, onClick }: { item: NavDef; active: boolean; onC
         border: "none",
         borderLeft: `2px solid ${active ? theme.accent : "transparent"}`,
         cursor: "pointer",
-        padding: "8px 11px",
+        padding: "6px 11px",
         borderRadius: 0,
-        fontSize: 14,
+        fontSize: 12.5,
         fontFamily: font.lcd,
         letterSpacing: "0.05em",
         textTransform: "uppercase",
@@ -54,7 +53,7 @@ function NavItem({ item, active, onClick }: { item: NavDef; active: boolean; onC
         transition: "background 120ms ease, color 120ms ease, border-color 120ms ease",
       }}
     >
-      <Icon name={item.icon} size={17} style={{ color: active ? theme.accent : theme.textMuted }} />
+      <Icon name={item.icon} size={15} style={{ color: active ? theme.accent : theme.textMuted }} />
       {item.label}
     </button>
   );

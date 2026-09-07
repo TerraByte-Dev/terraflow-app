@@ -1,4 +1,4 @@
-// TerraFlow design tokens — TerraByte house system, "Signal Cyan".
+// TerraFlow design tokens — TerraByte house system, phosphor green.
 //
 // THE CSS IS THE SOURCE OF TRUTH for every themed colour. `src/styles/index.css`
 // declares them on :root and overrides them under html[data-theme="…"], which is
@@ -40,7 +40,7 @@ export const t = {
 } as const;
 
 /** Alpha ramps off the accent. Use these instead of writing rgba() by hand — a
- *  literal rgba() resolves once and stays cyan under all twelve themes. */
+ *  literal rgba() resolves once and stays green under all twelve themes. */
 export const accentA = (a: number) => `rgb(var(--accent-rgb) / ${a})`;
 export const accent2A = (a: number) => `rgb(var(--accent2-rgb) / ${a})`;
 export const inkA = (a: number) => `rgb(var(--ink-rgb) / ${a})`;
@@ -104,7 +104,7 @@ export const radius = { base: 4, sm: 3, pill: 9999 } as const;
  * load — otherwise the canvas keeps painting the theme that was active when the
  * overlay booted.
  */
-export function readToken(name: string, fallback = "#00E5FF"): string {
+export function readToken(name: string, fallback = "#00FF88"): string {
   if (typeof document === "undefined") return fallback;
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return v || fallback;

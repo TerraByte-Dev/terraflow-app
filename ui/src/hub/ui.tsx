@@ -19,7 +19,7 @@ export function Card({
       style={{
         background: theme.cardBg,
         border: `1px solid ${theme.border}`,
-        borderRadius: 16,
+        borderRadius: 4,
         padding: pad,
         boxShadow: theme.shadow,
         ...style,
@@ -65,7 +65,7 @@ export function Button({
   type?: "button" | "submit";
 }) {
   const pad = size === "sm" ? "6px 12px" : "9px 16px";
-  const fontSize = size === "sm" ? 12.5 : 13.5;
+  const fontSize = size === "sm" ? 11.5 : 12.5;
   const palettes: Record<string, CSSProperties> = {
     dark: { background: disabled ? theme.textFaint : t.bg1, color: theme.onAccent, border: "none" },
     accent: { background: disabled ? theme.textFaint : theme.accentDeep, color: theme.onAccent, border: "none" },
@@ -82,7 +82,7 @@ export function Button({
       disabled={disabled}
       style={{
         cursor: disabled ? "default" : "pointer",
-        borderRadius: 10,
+        borderRadius: 3,
         padding: pad,
         fontSize,
         fontWeight: 600,
@@ -118,7 +118,7 @@ export function Segmented<T extends string>({
         display: full ? "grid" : "inline-flex",
         gridTemplateColumns: full ? `repeat(${options.length}, 1fr)` : undefined,
         background: theme.track,
-        borderRadius: 11,
+        borderRadius: 4,
         padding: 3,
         gap: 3,
       }}
@@ -132,9 +132,9 @@ export function Segmented<T extends string>({
             style={{
               border: "none",
               cursor: "pointer",
-              borderRadius: 8,
-              padding: "7px 14px",
-              fontSize: 13,
+              borderRadius: 3,
+              padding: "5px 12px",
+              fontSize: 12,
               fontFamily: font.lcd,
               textAlign: "center",
               color: active ? theme.accentDeep : theme.textMuted,
@@ -159,7 +159,7 @@ export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactN
       <h1
         style={{
           fontFamily: font.display,
-          fontSize: 30,
+          fontSize: 22,
           fontWeight: 600,
           letterSpacing: -0.4,
           margin: 0,
@@ -169,7 +169,7 @@ export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactN
         {children}
       </h1>
       {sub && (
-        <p style={{ color: theme.textMuted, fontSize: 14, lineHeight: 1.5, margin: "8px 0 0" }}>{sub}</p>
+        <p style={{ color: theme.textMuted, fontSize: 12.5, lineHeight: 1.5, margin: "8px 0 0" }}>{sub}</p>
       )}
     </div>
   );

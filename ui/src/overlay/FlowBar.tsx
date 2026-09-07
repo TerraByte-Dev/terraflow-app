@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { font, t, accentA, geometry, pillFill, readToken } from "../tokens/values";
+import { font, t, accentA, inkA, geometry, pillFill, readToken } from "../tokens/values";
 
 // Visual states, mirroring the Rust `BarState`.
 export type BarState =
@@ -176,8 +176,12 @@ export function FlowBar() {
   // Pill dimensions per state. Error gets extra width so the specific
   // headline (e.g. "Accessibility permission needed") isn't clipped —
   // truncating it back down to "Something's off" would defeat the point.
+  // Idle is a REST NUB, not a pill: geometry.restNub (30x6) from the SPEC, which
+  // upstream defined and then ignored in favour of a 76x16 lozenge. This thing
+  // floats over every window all day, so at rest it should read as a scuff on
+  // the screen, not as an app.
   const dims = isIdle
-    ? { w: 76, h: 16 }
+    ? { w: geometry.restNub.w, h: geometry.restNub.h }
     : recording
       ? { w: 250, h: 44 }
       : isError
@@ -207,12 +211,15 @@ export function FlowBar() {
           height: dims.h,
           width: dims.w,
           padding: recording ? "0 8px" : 0,
-          background: pillFill.base,
-          border: `1px solid ${pillFill.border}`,
+          // At rest: no border, no glow, mostly transparent — a dim bar. The
+          // full surface only appears once there is something to say.
+          background: isIdle ? inkA(0.22) : pillFill.base,
+          border: isIdle ? "none" : `1px solid ${pillFill.border}`,
           borderRadius: 9999,
-          boxShadow: pillFill.shadow,
+          boxShadow: isIdle ? "none" : pillFill.shadow,
+          opacity: isIdle ? 0.5 : 1,
           color: t.ink,
-          transition: `width ${geometry.morphMs}ms ${motionEase}, height ${geometry.morphMs}ms ${motionEase}`,
+          transition: `width ${geometry.morphMs}ms ${motionEase}, height ${geometry.morphMs}ms ${motionEase}, opacity ${geometry.morphMs}ms ${motionEase}, background ${geometry.morphMs}ms ${motionEase}`,
           overflow: "hidden",
           fontSize: 13,
         }}

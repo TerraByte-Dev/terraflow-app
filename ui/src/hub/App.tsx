@@ -285,7 +285,7 @@ export function App() {
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
         <Sidebar page={page} setPage={setPage} />
         <main style={{ flex: 1, minWidth: 0, overflowY: "auto" }}>
-          <div style={{ padding: "36px 44px", margin: "0 auto", maxWidth: 1120 }}>
+          <div style={{ padding: "22px 26px", margin: "0 auto", maxWidth: 1120 }}>
             {page === "home" && <Home />}
             {page === "insights" && <Insights />}
             {page === "dictionary" && <DictionaryPane />}

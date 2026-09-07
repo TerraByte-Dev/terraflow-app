@@ -22,7 +22,7 @@ export const theme = {
 
   // Borders
   border: t.ruleDim,
-  borderStrong: t.rule,
+  borderStrong: t.ruleDim,
 
   // Text — phosphor ink on black, never pure white
   textStrong: t.accent, // headline / active value: the thing that glows
@@ -42,11 +42,12 @@ export const theme = {
   // 0.9-luminance cyan that is unreadable, so those all point here now.
   onAccent: t.onAccent,
 
-  // Elevation. On black, elevation is a glow, not a drop shadow — a black shadow
-  // on a black ground is invisible, which is why upstream's two shadow tokens
-  // did nothing once the page went dark.
-  shadow: `0 0 14px ${accentA(0.14)}, inset 0 0 0 1px ${accentA(0.1)}`,
-  shadowSoft: `inset 0 0 0 1px ${inkA(0.06)}`,
+  // Elevation. NOT a glow — glowing every container is what made the first pass
+  // unreadable. In TerraPlayer a card is a thin rule on the void and nothing
+  // more; the halo is reserved for .lcd-panel and live meters. Containers get a
+  // hairline, full stop.
+  shadow: `inset 0 0 0 1px ${accentA(0.06)}`,
+  shadowSoft: `inset 0 0 0 1px ${inkA(0.05)}`,
 
   // Banner gradient — was slate900→slate700, now an LCD wash.
   bannerFrom: t.bgLcd,

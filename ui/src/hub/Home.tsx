@@ -21,17 +21,19 @@ function Banner() {
         boxShadow: theme.shadow,
       }}
     >
-      {/* soft accent glow */}
+      {/* Corner wash. Was a 0.45-alpha radial at 0.5 opacity, which on black
+          read as a smeared blob rather than a light source. Kept, much dimmer —
+          it should suggest a phosphor bloom, not announce one. */}
       <div
         style={{
           position: "absolute",
-          right: -60,
-          top: -60,
-          width: 220,
-          height: 220,
+          right: -80,
+          top: -80,
+          width: 240,
+          height: 240,
           borderRadius: "50%",
-          background: `radial-gradient(circle, ${accentA(0.45)} 0%, transparent 68%)`,
-          opacity: 0.5,
+          background: `radial-gradient(circle, ${accentA(0.14)} 0%, transparent 70%)`,
+          opacity: 0.45,
           pointerEvents: "none",
         }}
       />
@@ -293,26 +295,25 @@ export function Home() {
 
   return (
     <div style={{ maxWidth: 1000 }}>
-      <div style={{ marginBottom: 22 }}>
+      <div style={{ marginBottom: 16 }}>
         <h1
           style={{
             fontFamily: font.display,
-            fontSize: 32,
-            fontWeight: 600,
-            letterSpacing: -0.5,
+            fontSize: 24,
+            letterSpacing: "0.02em",
             margin: 0,
             color: theme.textStrong,
           }}
         >
           Welcome back
         </h1>
-        <p style={{ color: theme.textMuted, fontSize: 14, margin: "8px 0 0" }}>
+        <p style={{ color: theme.textMuted, fontSize: 12.5, margin: "6px 0 0" }}>
           {today > 0 ? `${fmtNum(today)} words dictated today.` : "Ready when you are — hold your key and speak."}
         </p>
       </div>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 22, alignItems: "flex-start" }}>
-        <div style={{ flex: "1 1 440px", minWidth: 0, display: "flex", flexDirection: "column", gap: 22 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
+        <div style={{ flex: "1 1 440px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
           <Banner />
           <HistorySection history={history} />
         </div>
