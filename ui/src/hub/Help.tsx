@@ -37,7 +37,7 @@ export function Help() {
               <div>
                 <div
                   style={{
-                    fontFamily: font.ui,
+                    fontFamily: font.lcd,
                     fontSize: 15,
                     fontWeight: 600,
                     color: theme.textStrong,

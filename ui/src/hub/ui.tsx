@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { font, palette } from "../tokens/values";
+import { font, t, accentA } from "../tokens/values";
 import { theme } from "./theme";
 import { getStats, type StatsSummary, EMPTY_STATS } from "./api";
 
@@ -39,7 +39,7 @@ export function Dot({ ok, size = 9 }: { ok: boolean; size?: number }) {
         width: size,
         height: size,
         borderRadius: 9999,
-        background: ok ? palette.success : palette.error,
+        background: ok ? t.green : t.red,
         boxShadow: ok ? `0 0 0 3px ${theme.accentSoft}` : "none",
         marginRight: 8,
         flex: "0 0 auto",
@@ -67,8 +67,8 @@ export function Button({
   const pad = size === "sm" ? "6px 12px" : "9px 16px";
   const fontSize = size === "sm" ? 12.5 : 13.5;
   const palettes: Record<string, CSSProperties> = {
-    dark: { background: disabled ? theme.textFaint : palette.slate900, color: "#fff", border: "none" },
-    accent: { background: disabled ? theme.textFaint : theme.accentDeep, color: "#fff", border: "none" },
+    dark: { background: disabled ? theme.textFaint : t.bg1, color: theme.onAccent, border: "none" },
+    accent: { background: disabled ? theme.textFaint : theme.accentDeep, color: theme.onAccent, border: "none" },
     ghost: {
       background: "transparent",
       color: theme.textBody,
@@ -86,7 +86,7 @@ export function Button({
         padding: pad,
         fontSize,
         fontWeight: 600,
-        fontFamily: font.ui,
+        fontFamily: font.lcd,
         display: "inline-flex",
         alignItems: "center",
         gap: 7,
@@ -135,12 +135,12 @@ export function Segmented<T extends string>({
               borderRadius: 8,
               padding: "7px 14px",
               fontSize: 13,
-              fontFamily: font.ui,
+              fontFamily: font.lcd,
               textAlign: "center",
               color: active ? theme.accentDeep : theme.textMuted,
-              background: active ? "#fff" : "transparent",
+              background: active ? theme.onAccent : "transparent",
               fontWeight: active ? 600 : 500,
-              boxShadow: active ? "0 1px 2px rgba(17,20,25,0.12)" : "none",
+              boxShadow: active ? `0 0 10px ${accentA(0.35)}` : "none",
               transition: "color 120ms ease",
             }}
           >
@@ -158,7 +158,7 @@ export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactN
     <div style={{ marginBottom: 22 }}>
       <h1
         style={{
-          fontFamily: font.serif,
+          fontFamily: font.display,
           fontSize: 30,
           fontWeight: 600,
           letterSpacing: -0.4,

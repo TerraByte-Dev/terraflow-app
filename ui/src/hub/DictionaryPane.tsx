@@ -31,7 +31,7 @@ function Tabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
               border: "none",
               background: "transparent",
               cursor: "pointer",
-              fontFamily: font.ui,
+              fontFamily: font.lcd,
               fontSize: 13.5,
               fontWeight: active ? 600 : 500,
               color: active ? theme.textStrong : theme.textMuted,
@@ -58,7 +58,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
     borderRadius: 10,
     padding: "9px 12px",
     color: theme.textBody,
-    fontFamily: font.ui,
+    fontFamily: font.lcd,
     fontSize: 13.5,
     outline: "none",
   } as const;
@@ -192,7 +192,7 @@ export function DictionaryPane() {
         <div>
           <h1
             style={{
-              fontFamily: font.serif,
+              fontFamily: font.display,
               fontSize: 30,
               fontWeight: 600,
               letterSpacing: -0.4,
@@ -207,7 +207,7 @@ export function DictionaryPane() {
           </p>
         </div>
         <Button variant="accent" onClick={() => setAdding((a) => !a)}>
-          <Icon name="plus" size={15} style={{ color: "#fff" }} />
+          <Icon name="plus" size={15} style={{ color: theme.onAccent }} />
           Add new
         </Button>
       </div>
@@ -237,7 +237,7 @@ export function DictionaryPane() {
               border: "none",
               outline: "none",
               background: "transparent",
-              fontFamily: font.ui,
+              fontFamily: font.lcd,
               fontSize: 13,
               color: theme.textBody,
               width: "100%",

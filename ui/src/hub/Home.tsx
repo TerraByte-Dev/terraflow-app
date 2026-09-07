@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { font, palette } from "../tokens/values";
+import { font, t, accentA } from "../tokens/values";
 import { theme } from "./theme";
 import { Card, useStats } from "./ui";
 import { Icon } from "./icons";
@@ -30,7 +30,7 @@ function Banner() {
           width: 220,
           height: 220,
           borderRadius: "50%",
-          background: `radial-gradient(circle, ${palette.accentGlow} 0%, transparent 68%)`,
+          background: `radial-gradient(circle, ${accentA(0.45)} 0%, transparent 68%)`,
           opacity: 0.5,
           pointerEvents: "none",
         }}
@@ -38,17 +38,17 @@ function Banner() {
       <div style={{ position: "relative", maxWidth: 460 }}>
         <div
           style={{
-            fontFamily: font.serif,
+            fontFamily: font.display,
             fontSize: 23,
             fontWeight: 600,
             letterSpacing: -0.3,
-            color: palette.slate050,
+            color: t.ink,
             lineHeight: 1.2,
           }}
         >
           Cleanup works anywhere you write.
         </div>
-        <p style={{ color: palette.slate300, fontSize: 14, lineHeight: 1.55, margin: "10px 0 0" }}>
+        <p style={{ color: t.inkDim, fontSize: 14, lineHeight: 1.55, margin: "10px 0 0" }}>
           Hold your key, speak, and WhimprFlow types clean text wherever your cursor is.
         </p>
       </div>
@@ -152,7 +152,7 @@ function HistorySection({ history }: { history: HistoryItem[] }) {
               border: "none",
               outline: "none",
               background: "transparent",
-              fontFamily: font.ui,
+              fontFamily: font.lcd,
               fontSize: 13,
               color: theme.textBody,
               width: "100%",
@@ -202,7 +202,7 @@ function BigStat({ value, label, accent }: { value: string; label: string; accen
     <div style={{ flex: 1, textAlign: "center" }}>
       <div
         style={{
-          fontFamily: font.serif,
+          fontFamily: font.display,
           fontSize: 30,
           fontWeight: 600,
           lineHeight: 1.05,
@@ -236,7 +236,7 @@ function StatsCard({ stats }: { stats: StatsSummary }) {
       </div>
 
       <div style={{ textAlign: "center", margin: "16px 0 6px" }}>
-        <div style={{ fontFamily: font.serif, fontSize: 42, fontWeight: 600, color: theme.textStrong, lineHeight: 1 }}>
+        <div style={{ fontFamily: font.display, fontSize: 42, fontWeight: 600, color: theme.textStrong, lineHeight: 1 }}>
           {fmtCompact(stats.total_words)}
         </div>
         <div style={{ fontSize: 11.5, color: theme.textFaint, marginTop: 6, textTransform: "uppercase", letterSpacing: 0.6 }}>
@@ -296,7 +296,7 @@ export function Home() {
       <div style={{ marginBottom: 22 }}>
         <h1
           style={{
-            fontFamily: font.serif,
+            fontFamily: font.display,
             fontSize: 32,
             fontWeight: 600,
             letterSpacing: -0.5,

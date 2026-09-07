@@ -2,7 +2,7 @@
 // without the shell) the invoke import fails and we fall back to defaults so the
 // Hub still renders for iteration.
 
-export type CleanupMode = "raw" | "local" | "open_ai" | "anthropic";
+export type CleanupMode = "raw" | "local" | "ollama" | "open_ai" | "anthropic";
 export type CleanupLevel = "none" | "light" | "medium" | "high";
 
 export interface Settings {
@@ -13,6 +13,10 @@ export interface Settings {
   // an OpenAI-compatible endpoint like OpenRouter (https://openrouter.ai/api/v1).
   openai_base_url: string;
   anthropic_model: string;
+  // Ollama, over its OpenAI-compatible endpoint. Must be a NON-thinking instruct
+  // model — a reasoning model spends its whole budget in <think> and returns "".
+  ollama_model: string;
+  ollama_base_url: string;
   sound_on_start: boolean;
   // Tauri accelerator that toggles hands-free (locked) dictation — press once to
   // start talking with no key held, again to stop. Default "CmdOrCtrl+Shift+Space".
@@ -79,13 +83,18 @@ export const EMPTY_STATS: StatsSummary = {
   last7_words: [0, 0, 0, 0, 0, 0, 0],
 };
 
+// Must agree with `Settings::default()` in crates/whimpr-core/src/settings.rs —
+// upstream had this at "open_ai" while Rust defaulted to Local, so the Hub
+// showed a cloud engine selected on a machine that had never seen a key.
 export const DEFAULT_SETTINGS: Settings = {
-  cleanup_mode: "open_ai",
+  cleanup_mode: "ollama",
   cleanup_level: "light",
   openai_model: "gpt-4o-mini",
   openai_base_url: "",
   anthropic_model: "claude-haiku-4-5",
   sound_on_start: true,
+  ollama_model: "terraflow-cleanup",
+  ollama_base_url: "http://localhost:11434/v1",
   hands_free_hotkey: "CmdOrCtrl+Shift+Space",
 };
 

@@ -34,6 +34,7 @@ function NavItem({ item, active, onClick }: { item: NavDef; active: boolean; onC
   return (
     <button
       onClick={onClick}
+      className={active ? "phosphor-glow" : undefined}
       style={{
         display: "flex",
         alignItems: "center",
@@ -41,18 +42,20 @@ function NavItem({ item, active, onClick }: { item: NavDef; active: boolean; onC
         width: "100%",
         textAlign: "left",
         border: "none",
+        borderLeft: `2px solid ${active ? theme.accent : "transparent"}`,
         cursor: "pointer",
-        padding: "9px 11px",
-        borderRadius: 10,
-        fontSize: 13.5,
-        fontFamily: font.ui,
-        fontWeight: active ? 600 : 500,
-        color: active ? theme.accentDeep : theme.textBody,
+        padding: "8px 11px",
+        borderRadius: 0,
+        fontSize: 14,
+        fontFamily: font.lcd,
+        letterSpacing: "0.05em",
+        textTransform: "uppercase",
+        color: active ? theme.accent : theme.textBody,
         background: active ? theme.accentSoft : "transparent",
-        transition: "background 120ms ease, color 120ms ease",
+        transition: "background 120ms ease, color 120ms ease, border-color 120ms ease",
       }}
     >
-      <Icon name={item.icon} size={18} style={{ color: active ? theme.accentDeep : theme.textMuted }} />
+      <Icon name={item.icon} size={17} style={{ color: active ? theme.accent : theme.textMuted }} />
       {item.label}
     </button>
   );
@@ -61,11 +64,11 @@ function NavItem({ item, active, onClick }: { item: NavDef; active: boolean; onC
 export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => void }) {
   return (
     <aside
+      className="term-grid"
       style={{
         width: 230,
         flex: "0 0 230px",
-        borderRight: `1px solid ${theme.border}`,
-        background: theme.sidebarBg,
+        borderRight: `1px solid ${theme.borderStrong}`,
         display: "flex",
         flexDirection: "column",
         padding: "20px 14px 16px",
@@ -74,27 +77,31 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
       {/* Wordmark + Local badge */}
       <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 8px 20px" }}>
         <span
+          className="phosphor-glow"
           style={{
-            fontFamily: font.serif,
-            fontSize: 20,
-            fontWeight: 600,
-            letterSpacing: -0.3,
-            color: theme.textStrong,
+            fontFamily: font.display,
+            fontSize: 26,
+            lineHeight: 1,
+            letterSpacing: "0.02em",
+            color: theme.accent,
           }}
         >
-          WhimprFlow
+          TerraFlow
+          <span className="term-caret" style={{ marginLeft: 2 }}>
+            _
+          </span>
         </span>
         <span
           style={{
+            fontFamily: font.lcd,
             fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: 0.4,
+            letterSpacing: "0.14em",
             textTransform: "uppercase",
-            color: theme.accentDeep,
+            color: theme.accentBright,
             background: theme.accentSoft,
             border: `1px solid ${theme.accentSoftBorder}`,
-            borderRadius: 999,
-            padding: "2px 7px",
+            borderRadius: 3,
+            padding: "2px 6px",
           }}
         >
           Local

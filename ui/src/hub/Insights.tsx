@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { font } from "../tokens/values";
+import { font, t, accentA } from "../tokens/values";
 import { theme } from "./theme";
 import { Card, PageTitle, useStats } from "./ui";
 import type { StatsSummary } from "./api";
@@ -36,7 +36,7 @@ function Gauge({ value, max }: { value: number; max: number }) {
           textAlign: "center",
         }}
       >
-        <div style={{ fontFamily: font.serif, fontSize: 34, fontWeight: 600, color: theme.textStrong, lineHeight: 1 }}>
+        <div style={{ fontFamily: font.display, fontSize: 34, fontWeight: 600, color: theme.textStrong, lineHeight: 1 }}>
           {fmtNum(value)}
         </div>
       </div>
@@ -77,7 +77,7 @@ function BigNumber({ value, accent }: { value: string; accent?: boolean }) {
   return (
     <div
       style={{
-        fontFamily: font.serif,
+        fontFamily: font.display,
         fontSize: 44,
         fontWeight: 600,
         lineHeight: 1,
@@ -140,7 +140,7 @@ function level(v: number, max: number): number {
   return 4;
 }
 
-const HEAT_COLORS = [theme.track, "rgba(34,195,182,0.28)", "rgba(34,195,182,0.5)", "rgba(34,195,182,0.72)", theme.accentDeep];
+const HEAT_COLORS = [theme.track, accentA(0.28), accentA(0.5), accentA(0.72), t.accent];
 
 function Heatmap({ last7 }: { last7: number[] }) {
   const max = Math.max(1, ...last7);
@@ -195,7 +195,7 @@ function Tabs({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
               border: "none",
               background: "transparent",
               cursor: "pointer",
-              fontFamily: font.ui,
+              fontFamily: font.lcd,
               fontSize: 14,
               fontWeight: active ? 600 : 500,
               color: active ? theme.textStrong : theme.textMuted,
@@ -261,7 +261,7 @@ function VoiceTab() {
   return (
     <Card>
       <div style={{ padding: "28px 8px", textAlign: "center" }}>
-        <div style={{ fontFamily: font.serif, fontSize: 20, fontWeight: 600, color: theme.textStrong }}>
+        <div style={{ fontFamily: font.display, fontSize: 20, fontWeight: 600, color: theme.textStrong }}>
           Your Voice
         </div>
         <p style={{ color: theme.textMuted, fontSize: 14, lineHeight: 1.55, maxWidth: 420, margin: "10px auto 0" }}>

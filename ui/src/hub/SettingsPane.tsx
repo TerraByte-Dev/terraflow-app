@@ -13,12 +13,27 @@ import {
   type Status,
 } from "./api";
 
-const MODES: { value: CleanupMode; label: string; hint: string }[] = [
-  { value: "raw", label: "Raw", hint: "Paste exactly what you said" },
-  { value: "local", label: "Local", hint: "On-device model (offline)" },
-  { value: "open_ai", label: "OpenAI", hint: "Cloud cleanup via OpenAI (or an OpenAI-compatible API like OpenRouter — set the base URL below)" },
-  { value: "anthropic", label: "Anthropic", hint: "Cloud cleanup via Claude" },
+// The engine picker is two levels on purpose. The top level is the decision that
+// actually matters — does my voice leave this machine — and the cloud providers
+// live one click in, behind CLOUD, so a local-only setup never renders an API key
+// field it will never use.
+type EnginePreset = "raw" | "local" | "ollama" | "cloud";
+
+const PRESETS: { value: EnginePreset; label: string; hint: string }[] = [
+  { value: "raw", label: "Raw", hint: "Paste exactly what was said. No model, no cleanup, instant." },
+  { value: "local", label: "Local", hint: "Bundled llama.cpp worker, in-process, from a GGUF on disk. Offline — but CPU-only on Windows, so it is the slow local path." },
+  { value: "ollama", label: "Ollama", hint: "Your Ollama install, over its OpenAI-compatible endpoint. Still fully local and still no API key — and Ollama uses the GPU, so this is the fast local path." },
+  { value: "cloud", label: "Cloud", hint: "Sends the transcript (never the audio) to a provider you pick." },
 ];
+
+const CLOUD_MODES: { value: CleanupMode; label: string }[] = [
+  { value: "open_ai", label: "OpenAI-compatible" },
+  { value: "anthropic", label: "Anthropic" },
+];
+
+function presetOf(mode: CleanupMode): EnginePreset {
+  return mode === "open_ai" || mode === "anthropic" ? "cloud" : (mode as EnginePreset);
+}
 
 const LEVELS: { value: CleanupLevel; label: string; hint: string }[] = [
   { value: "none", label: "None", hint: "Transcribe exactly what you said, including mistakes." },
@@ -193,6 +208,33 @@ function KeyField({
   );
 }
 
+function Field({
+  label,
+  value,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  placeholder: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ fontSize: 12, color: theme.textMuted, marginBottom: 6, fontFamily: font.lcd, letterSpacing: "0.05em", textTransform: "uppercase" }}>
+        {label}
+      </div>
+      <input
+        type="text"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        style={{ width: "100%", padding: "9px 12px", fontFamily: font.mono, fontSize: 13, boxSizing: "border-box" }}
+      />
+    </div>
+  );
+}
+
 function PermRow({
   ok,
   label,
@@ -239,80 +281,84 @@ export function SettingsPane({
       <PageTitle>Settings</PageTitle>
 
       <Card style={{ marginBottom: 16 }}>
-        <SectionTitle sub="Where your dictation is cleaned up before it's typed.">Cleanup Engine</SectionTitle>
+        <SectionTitle sub="Where your dictation is cleaned up before it is typed.">Cleanup Engine</SectionTitle>
         <Segmented
-          options={MODES.map((m) => ({ value: m.value, label: m.label }))}
-          value={settings.cleanup_mode}
-          onChange={(v) => onChange({ ...settings, cleanup_mode: v })}
+          options={PRESETS.map((m) => ({ value: m.value, label: m.label }))}
+          value={presetOf(settings.cleanup_mode)}
+          onChange={(v) =>
+            onChange({
+              ...settings,
+              // CLOUD is a UI grouping, not a backend mode — landing on it picks
+              // whichever provider was last configured, defaulting to OpenAI.
+              cleanup_mode: v === "cloud" ? (settings.cleanup_mode === "anthropic" ? "anthropic" : "open_ai") : (v as CleanupMode),
+            })
+          }
         />
         <div style={{ color: theme.textMuted, fontSize: 12.5, marginTop: 10 }}>
-          {MODES.find((m) => m.value === settings.cleanup_mode)?.hint}
+          {PRESETS.find((m) => m.value === presetOf(settings.cleanup_mode))?.hint}
         </div>
 
-        <KeyField
-          label="OpenAI API key"
-          configured={status.has_openai_key}
-          onSave={(k) => {
-            setApiKey("openai", k);
-            setTimeout(refresh, 400);
-          }}
-        />
-        <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12.5, color: theme.textMuted, marginBottom: 6 }}>
-              Base URL (blank = OpenAI; e.g. https://openrouter.ai/api/v1 for OpenRouter)
-            </div>
-            <input
-              type="text"
-              value={settings.openai_base_url}
-              placeholder="https://openrouter.ai/api/v1"
-              onChange={(e) => onChange({ ...settings, openai_base_url: e.target.value })}
-              style={{
-                width: "100%",
-                background: theme.cardBgSubtle,
-                border: `1px solid ${theme.border}`,
-                borderRadius: 10,
-                padding: "9px 12px",
-                color: theme.textBody,
-                fontFamily: font.mono,
-                fontSize: 13,
-                outline: "none",
-                boxSizing: "border-box",
-              }}
+        {presetOf(settings.cleanup_mode) === "ollama" && (
+          <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+            <Field
+              label="Model tag"
+              value={settings.ollama_model}
+              placeholder="terraflow-cleanup"
+              onChange={(v) => onChange({ ...settings, ollama_model: v })}
+            />
+            <Field
+              label="Endpoint"
+              value={settings.ollama_base_url}
+              placeholder="http://localhost:11434/v1"
+              onChange={(v) => onChange({ ...settings, ollama_base_url: v })}
             />
           </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12.5, color: theme.textMuted, marginBottom: 6 }}>
-              Model (e.g. an OpenRouter model slug)
-            </div>
-            <input
-              type="text"
-              value={settings.openai_model}
-              placeholder="meta-llama/llama-3.3-70b-instruct:free"
-              onChange={(e) => onChange({ ...settings, openai_model: e.target.value })}
-              style={{
-                width: "100%",
-                background: theme.cardBgSubtle,
-                border: `1px solid ${theme.border}`,
-                borderRadius: 10,
-                padding: "9px 12px",
-                color: theme.textBody,
-                fontFamily: font.mono,
-                fontSize: 13,
-                outline: "none",
-                boxSizing: "border-box",
-              }}
+        )}
+
+        {presetOf(settings.cleanup_mode) === "cloud" && (
+          <div style={{ marginTop: 16 }}>
+            <Segmented
+              options={CLOUD_MODES}
+              value={settings.cleanup_mode}
+              onChange={(v) => onChange({ ...settings, cleanup_mode: v })}
             />
+            {settings.cleanup_mode === "open_ai" ? (
+              <>
+                <KeyField
+                  label="API key"
+                  configured={status.has_openai_key}
+                  onSave={(k) => {
+                    setApiKey("openai", k);
+                    setTimeout(refresh, 400);
+                  }}
+                />
+                <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+                  <Field
+                    label="Base URL — blank means OpenAI itself"
+                    value={settings.openai_base_url}
+                    placeholder="https://openrouter.ai/api/v1"
+                    onChange={(v) => onChange({ ...settings, openai_base_url: v })}
+                  />
+                  <Field
+                    label="Model"
+                    value={settings.openai_model}
+                    placeholder="gpt-4o-mini"
+                    onChange={(v) => onChange({ ...settings, openai_model: v })}
+                  />
+                </div>
+              </>
+            ) : (
+              <KeyField
+                label="API key"
+                configured={status.has_anthropic_key}
+                onSave={(k) => {
+                  setApiKey("anthropic", k);
+                  setTimeout(refresh, 400);
+                }}
+              />
+            )}
           </div>
-        </div>
-        <KeyField
-          label="Anthropic API key"
-          configured={status.has_anthropic_key}
-          onSave={(k) => {
-            setApiKey("anthropic", k);
-            setTimeout(refresh, 400);
-          }}
-        />
+        )}
       </Card>
 
       <Card style={{ marginBottom: 16 }}>
@@ -329,7 +375,7 @@ export function SettingsPane({
                   cursor: "pointer",
                   borderRadius: 12,
                   padding: "12px 14px",
-                  fontFamily: font.ui,
+                  fontFamily: font.lcd,
                   background: selected ? theme.accentSoft : theme.cardBgSubtle,
                   border: `1px solid ${selected ? theme.accentSoftBorder : theme.border}`,
                   color: theme.textBody,

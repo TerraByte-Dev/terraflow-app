@@ -48,6 +48,9 @@ static CAPTURE: OnceLock<Mutex<Option<whimpr_audio::CaptureHandle>>> = OnceLock:
 static ASR: OnceLock<Arc<whimpr_asr::WhisperEngine>> = OnceLock::new();
 static LOCAL: OnceLock<Mutex<Option<crate::local_llm::LocalWorker>>> = OnceLock::new();
 static OPENAI: OnceLock<Mutex<Option<whimpr_cleanup::OpenAiProvider>>> = OnceLock::new();
+/// Ollama speaks the OpenAI wire format, so it reuses OpenAiProvider — it is a
+/// separate slot only so switching engines doesn't require rebuilding both.
+static OLLAMA: OnceLock<Mutex<Option<whimpr_cleanup::OpenAiProvider>>> = OnceLock::new();
 static SETTINGS: OnceLock<Mutex<whimpr_core::Settings>> = OnceLock::new();
 static DICTIONARY: OnceLock<Mutex<whimpr_core::DictionaryStore>> = OnceLock::new();
 static STATS: OnceLock<Mutex<whimpr_core::StatsStore>> = OnceLock::new();
@@ -197,6 +200,10 @@ fn clean_transcript(raw: &str) -> String {
     };
     let result = match settings.cleanup_mode {
         CleanupMode::OpenAi => OPENAI
+            .get()
+            .and_then(|m| m.lock().unwrap().as_ref().map(|p| p.cleanup(&raw_norm, &ctx)))
+            .or_else(run_local),
+        CleanupMode::Ollama => OLLAMA
             .get()
             .and_then(|m| m.lock().unwrap().as_ref().map(|p| p.cleanup(&raw_norm, &ctx)))
             .or_else(run_local),
@@ -380,6 +387,7 @@ pub fn install(app: AppHandle) {
     let _ = DICTIONARY.set(Mutex::new(whimpr_core::DictionaryStore::load(&dict_path())));
     let _ = STATS.set(Mutex::new(whimpr_core::StatsStore::load(&stats_path())));
     let _ = OPENAI.set(Mutex::new(None));
+    let _ = OLLAMA.set(Mutex::new(None));
     let _ = LOCAL.set(Mutex::new(None));
     rebuild_providers();
 
@@ -447,6 +455,15 @@ pub fn rebuild_providers() {
         *slot.lock().unwrap() = key.map(|k| {
             whimpr_cleanup::OpenAiProvider::with_base_url(k, model, Some(base_url))
         });
+    }
+    // Ollama needs no credential, but the provider filters empty keys, so it
+    // gets a placeholder. Ollama ignores the Authorization header entirely.
+    if let Some(slot) = OLLAMA.get() {
+        *slot.lock().unwrap() = Some(whimpr_cleanup::OpenAiProvider::with_base_url(
+            "ollama".to_string(),
+            settings.ollama_model,
+            Some(settings.ollama_base_url),
+        ));
     }
 }
 

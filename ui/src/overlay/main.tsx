@@ -1,15 +1,15 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { FlowBar } from "./FlowBar";
+import "../styles/index.css";
 
-// The overlay window is transparent; keep the document background clear so only
-// the pill paints. (Global reset lives here rather than a CSS file to keep the
-// always-resident overlay bundle minimal.)
+// The overlay window is transparent — `body.overlay` in the stylesheet keeps the
+// document ground clear so only the pill paints. Without that class the overlay
+// shows up as a black rectangle floating over the desktop.
+document.body.classList.add("overlay");
+
 const style = document.createElement("style");
-style.textContent = `
-  html, body, #root { margin: 0; height: 100%; background: transparent; }
-  * { box-sizing: border-box; }
-`;
+style.textContent = `html, body, #root { height: 100%; }`;
 document.head.appendChild(style);
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

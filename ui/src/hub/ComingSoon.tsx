@@ -31,7 +31,7 @@ export function ComingSoon({ icon, title, desc }: { icon: IconName; title: strin
       >
         <Icon name={icon} size={30} strokeWidth={1.6} />
       </div>
-      <div style={{ fontFamily: font.serif, fontSize: 26, fontWeight: 600, color: theme.textStrong }}>
+      <div style={{ fontFamily: font.display, fontSize: 26, fontWeight: 600, color: theme.textStrong }}>
         {title}
       </div>
       <p style={{ color: theme.textMuted, fontSize: 14.5, lineHeight: 1.5, maxWidth: 380, margin: "10px 0 18px" }}>

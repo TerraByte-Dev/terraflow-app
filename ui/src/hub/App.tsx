@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { font, palette } from "../tokens/values";
+import { font, t } from "../tokens/values";
 import { theme } from "./theme";
 import { Onboarding } from "./Onboarding";
 import { Sidebar, type Page } from "./Sidebar";
@@ -52,14 +52,14 @@ function ErrorBanner({
         alignItems: "center",
         gap: 14,
         padding: "10px 20px",
-        background: "rgba(255,107,107,0.12)",
-        borderBottom: `1px solid rgba(255,107,107,0.35)`,
-        fontFamily: font.ui,
+        background: "rgb(var(--red-rgb) / 0.12)",
+        borderBottom: `1px solid rgb(var(--red-rgb) / 0.35)`,
+        fontFamily: font.lcd,
       }}
     >
       <span style={{ fontSize: 15, flex: "0 0 auto" }}>⚠</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: palette.slate900 }}>{headline}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: t.bg1 }}>{headline}</span>
         <span style={{ fontSize: 13, color: theme.textMuted, marginLeft: 8 }}>{detail}</span>
       </div>
       {actionLabel && onAction && (
@@ -73,9 +73,9 @@ function ErrorBanner({
             padding: "6px 12px",
             fontSize: 12.5,
             fontWeight: 600,
-            fontFamily: font.ui,
-            color: "#fff",
-            background: palette.error,
+            fontFamily: font.lcd,
+            color: theme.onAccent,
+            background: t.red,
           }}
         >
           {actionLabel}
@@ -259,7 +259,7 @@ export function App() {
         display: "flex",
         flexDirection: "column",
         height: "100vh",
-        fontFamily: font.ui,
+        fontFamily: font.lcd,
         color: theme.textBody,
         background: theme.pageBg,
       }}

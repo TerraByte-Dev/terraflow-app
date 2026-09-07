@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { font, palette } from "../tokens/values";
+import { font, t } from "../tokens/values";
 import { theme } from "./theme";
 import {
   requestAccessibility,
@@ -57,7 +57,7 @@ function Step({
           justifyContent: "center",
           fontWeight: 700,
           fontSize: 14,
-          color: done ? "#fff" : theme.textMuted,
+          color: done ? theme.onAccent : theme.textMuted,
           background: done ? theme.accentDeep : theme.track,
         }}
       >
@@ -85,9 +85,9 @@ function Step({
             padding: "9px 16px",
             fontSize: 13,
             fontWeight: 600,
-            fontFamily: font.ui,
-            color: "#fff",
-            background: locked ? theme.textFaint : palette.slate900,
+            fontFamily: font.lcd,
+            color: theme.onAccent,
+            background: locked ? theme.textFaint : t.bg1,
             whiteSpace: "nowrap",
           }}
         >
@@ -137,13 +137,13 @@ export function Onboarding({
         justifyContent: "center",
         background: theme.pageBg,
         color: theme.textBody,
-        fontFamily: font.ui,
+        fontFamily: font.lcd,
         padding: 24,
       }}
     >
       <div style={{ width: 560, maxWidth: "100%" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
-          <div style={{ fontFamily: font.serif, fontSize: 30, fontWeight: 600, color: theme.textStrong }}>
+          <div style={{ fontFamily: font.display, fontSize: 30, fontWeight: 600, color: theme.textStrong }}>
             Set up WhimprFlow
           </div>
           <span
@@ -214,8 +214,8 @@ export function Onboarding({
             padding: "13px",
             fontSize: 15,
             fontWeight: 700,
-            fontFamily: font.ui,
-            color: "#fff",
+            fontFamily: font.lcd,
+            color: theme.onAccent,
             background: canEnter ? theme.accentDeep : theme.textFaint,
           }}
         >

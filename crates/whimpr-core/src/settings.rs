@@ -13,9 +13,17 @@ use crate::cleanup::CleanupLevel;
 pub enum CleanupMode {
     /// Paste the raw transcript (no cleanup).
     Raw,
-    /// Local on-device model (default — works offline, no API key).
-    #[default]
+    /// Local on-device model, run in-process by the bundled llama.cpp worker
+    /// from a GGUF on disk. Offline, no API key — but CPU-only on Windows.
     Local,
+    /// Ollama on this machine, over its OpenAI-compatible endpoint. Still fully
+    /// local and still needs no key, but Ollama ships CUDA/ROCm builds, so on a
+    /// machine with a GPU this is the fast local path while `Local` is not.
+    ///
+    /// The default. If Ollama is not running the request errors and cleanup
+    /// falls through to the raw transcript — degraded, never a crash.
+    #[default]
+    Ollama,
     /// OpenAI cloud.
     OpenAi,
     /// Anthropic cloud.
@@ -34,6 +42,15 @@ pub struct Settings {
     #[serde(default)]
     pub openai_base_url: String,
     pub anthropic_model: String,
+    /// Model tag served by Ollama, e.g. `terraflow-cleanup`. Must be a
+    /// NON-thinking instruct model: a reasoning model spends its whole token
+    /// budget in <think> and returns an empty string here.
+    #[serde(default = "default_ollama_model")]
+    pub ollama_model: String,
+    /// Ollama's OpenAI-compatible API root. Only change this if Ollama is on
+    /// another host or port.
+    #[serde(default = "default_ollama_base_url")]
+    pub ollama_base_url: String,
     /// Play the record-start ping.
     pub sound_on_start: bool,
     /// The global hotkey that toggles HANDS-FREE (locked) dictation — press once
@@ -51,6 +68,14 @@ pub struct Settings {
 /// already expected to work ("command-shift space for the hands-off
 /// transcribing") and to stay clear of the common macOS system shortcuts
 /// (Cmd+Space is Spotlight, Ctrl+Cmd+Space is the emoji picker).
+pub fn default_ollama_model() -> String {
+    "terraflow-cleanup".to_string()
+}
+
+pub fn default_ollama_base_url() -> String {
+    "http://localhost:11434/v1".to_string()
+}
+
 pub fn default_hands_free_hotkey() -> String {
     "CmdOrCtrl+Shift+Space".to_string()
 }
@@ -63,6 +88,8 @@ impl Default for Settings {
             openai_model: "gpt-4o-mini".to_string(),
             openai_base_url: String::new(),
             anthropic_model: "claude-haiku-4-5".to_string(),
+            ollama_model: default_ollama_model(),
+            ollama_base_url: default_ollama_base_url(),
             sound_on_start: true,
             hands_free_hotkey: default_hands_free_hotkey(),
         }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { palette, pillFill, geometry, font } from "../tokens/values";
+import { font, t, accentA, geometry, pillFill, readToken } from "../tokens/values";
 
 // Visual states, mirroring the Rust `BarState`.
 export type BarState =
@@ -65,7 +65,7 @@ function DottedWaveform({ bars }: { bars: number[] }) {
       const dotW = 2.4;
       const gap = (w - N * dotW) / (N - 1);
       const t = performance.now();
-      ctx.fillStyle = palette.waveBar;
+      ctx.fillStyle = readToken("--accent");
       for (let i = 0; i < N; i++) {
         const real = barsRef.current[barsRef.current.length - 1 - (i % barsRef.current.length)];
         // Idle shimmer so the dotted line reads as "listening" even in near-silence.
@@ -98,11 +98,11 @@ function CancelButton() {
         width: 26,
         height: 26,
         borderRadius: 9999,
-        background: "rgba(255,255,255,0.16)",
+        background: accentA(0.14),
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        color: "#fff",
+        color: t.ink,
         fontSize: 15,
         lineHeight: 1,
         cursor: "pointer",
@@ -118,20 +118,21 @@ function StopButton() {
     <div
       title="Stop"
       role="button"
+      className="signal-pulse"
       onClick={() => void tauriInvoke("stop_dictation")}
       style={{
         flex: "0 0 auto",
         width: 26,
         height: 26,
         borderRadius: 9999,
-        background: "#FF5A52",
+        background: t.red,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         cursor: "pointer",
       }}
     >
-      <div style={{ width: 9, height: 9, borderRadius: 2, background: "#fff" }} />
+      <div style={{ width: 9, height: 9, borderRadius: 2, background: t.onAccent }} />
     </div>
   );
 }
@@ -191,12 +192,12 @@ export function FlowBar() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        fontFamily: font.ui,
+        fontFamily: font.lcd,
         userSelect: "none",
       }}
     >
       <div
-        aria-label={`WhimprFlow ${state}${isError && errorText ? `: ${errorText.detail}` : ""}`}
+        aria-label={`TerraFlow ${state}${isError && errorText ? `: ${errorText.detail}` : ""}`}
         title={isError ? errorText?.detail : undefined}
         style={{
           display: "flex",
@@ -207,10 +208,10 @@ export function FlowBar() {
           width: dims.w,
           padding: recording ? "0 8px" : 0,
           background: pillFill.base,
-          border: `1px solid rgba(255,255,255,0.10)`,
+          border: `1px solid ${pillFill.border}`,
           borderRadius: 9999,
           boxShadow: pillFill.shadow,
-          color: palette.pillText,
+          color: t.ink,
           transition: `width ${geometry.morphMs}ms ${motionEase}, height ${geometry.morphMs}ms ${motionEase}`,
           overflow: "hidden",
           fontSize: 13,
@@ -225,9 +226,13 @@ export function FlowBar() {
             <StopButton />
           </>
         ) : processing ? (
-          <span style={{ color: palette.pillTextMuted }}>{statusText}</span>
+          <span style={{ color: t.inkDim, fontFamily: font.lcd, letterSpacing: "0.06em", textTransform: "uppercase", fontSize: 12 }}>
+            {statusText}
+          </span>
         ) : (
-          <span style={{ color: palette.pillTextMuted }}>{statusText}</span>
+          <span style={{ color: t.inkDim, fontFamily: font.lcd, letterSpacing: "0.06em", textTransform: "uppercase", fontSize: 12 }}>
+            {statusText}
+          </span>
         )}
       </div>
     </div>
