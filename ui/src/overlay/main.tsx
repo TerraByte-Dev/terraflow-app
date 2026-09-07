@@ -6,6 +6,7 @@ import "../styles/index.css";
 // The overlay window is transparent — `body.overlay` in the stylesheet keeps the
 // document ground clear so only the pill paints. Without that class the overlay
 // shows up as a black rectangle floating over the desktop.
+document.documentElement.classList.add("overlay");
 document.body.classList.add("overlay");
 
 const style = document.createElement("style");

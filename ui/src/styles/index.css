@@ -99,9 +99,14 @@ html, body {
   user-select: none;
 }
 
-/* The overlay window is a floating pill on the desktop, not a page — it must not
-   paint its own ground or it shows up as a black rectangle over everything. */
-body.overlay { background: transparent; overflow: hidden; }
+/* The overlay window is a floating chip on the desktop, not a page — it must not
+   paint its own ground or it shows up as a black rectangle over everything.
+   BOTH elements have to be cleared: `html` carries the --bg-0 fill above, and
+   clearing only `body` leaves the root element painting black behind it. That
+   was the "big black rectangle around it". */
+html.overlay,
+html.overlay body,
+body.overlay { background: transparent !important; overflow: hidden; }
 
 /* Tauri window drag regions. */
 .drag-region { -webkit-app-region: drag; }

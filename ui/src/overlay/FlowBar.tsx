@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { font, t, accentA, inkA, geometry, pillFill, readToken } from "../tokens/values";
+import { font, t, accentA, geometry, pillFill, readToken } from "../tokens/values";
 
 // Visual states, mirroring the Rust `BarState`.
 export type BarState =
@@ -85,6 +85,17 @@ function DottedWaveform({ bars }: { bars: number[] }) {
   }, []);
 
   return <canvas ref={canvasRef} style={{ width: "100%", height: 28 }} />;
+}
+
+// The resting state. A mic outline at 11px — small enough to ignore, specific
+// enough that you know what it is when you notice it.
+function MicGlyph() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
+      <rect x="4.2" y="1" width="3.6" height="6.2" rx="1.8" stroke="currentColor" strokeWidth="1.1" />
+      <path d="M2.6 5.8a3.4 3.4 0 0 0 6.8 0M6 9.2V11" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 function CancelButton() {
@@ -176,12 +187,11 @@ export function FlowBar() {
   // Pill dimensions per state. Error gets extra width so the specific
   // headline (e.g. "Accessibility permission needed") isn't clipped —
   // truncating it back down to "Something's off" would defeat the point.
-  // Idle is a REST NUB, not a pill: geometry.restNub (30x6) from the SPEC, which
-  // upstream defined and then ignored in favour of a 76x16 lozenge. This thing
-  // floats over every window all day, so at rest it should read as a scuff on
-  // the screen, not as an app.
+  // Idle is a small round MIC CHIP, not a bar in a box. This thing floats over
+  // every window all day; at rest it should read as a status light, and only
+  // become a surface with controls once there is something to say.
   const dims = isIdle
-    ? { w: geometry.restNub.w, h: geometry.restNub.h }
+    ? { w: 22, h: 22 }
     : recording
       ? { w: 250, h: 44 }
       : isError
@@ -211,20 +221,20 @@ export function FlowBar() {
           height: dims.h,
           width: dims.w,
           padding: recording ? "0 8px" : 0,
-          // At rest: no border, no glow, mostly transparent — a dim bar. The
-          // full surface only appears once there is something to say.
-          background: isIdle ? inkA(0.22) : pillFill.base,
-          border: isIdle ? "none" : `1px solid ${pillFill.border}`,
+          background: isIdle ? "rgb(var(--accent-rgb) / 0.10)" : pillFill.base,
+          border: isIdle ? `1px solid ${accentA(0.30)}` : `1px solid ${pillFill.border}`,
           borderRadius: 9999,
           boxShadow: isIdle ? "none" : pillFill.shadow,
-          opacity: isIdle ? 0.5 : 1,
+          opacity: isIdle ? 0.55 : 1,
           color: t.ink,
           transition: `width ${geometry.morphMs}ms ${motionEase}, height ${geometry.morphMs}ms ${motionEase}, opacity ${geometry.morphMs}ms ${motionEase}, background ${geometry.morphMs}ms ${motionEase}`,
           overflow: "hidden",
           fontSize: 13,
         }}
       >
-        {isIdle ? null : recording ? (
+        {isIdle ? (
+          <MicGlyph />
+        ) : recording ? (
           <>
             <CancelButton />
             <div style={{ flex: 1, minWidth: 0 }}>

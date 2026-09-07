@@ -67,7 +67,7 @@ fn build_overlay(app: &tauri::App) -> tauri::Result<WebviewWindow> {
     .title("TerraFlow Flow Bar")
     // Tight window so it only catches clicks right around the pill, not a big
     // invisible box over the app behind it.
-    .inner_size(300.0, 72.0)
+    .inner_size(220.0, 52.0)
     .decorations(false)
     .transparent(true)
     .shadow(false)
@@ -77,6 +77,11 @@ fn build_overlay(app: &tauri::App) -> tauri::Result<WebviewWindow> {
     .resizable(false)
     .visible(true)
     .build()?;
+    // Click-through. The pill's Stop/X buttons are stubs on Windows (see
+    // win.rs), so an overlay that can catch a click can only ever steal one
+    // from the window underneath. Drop this line if those get wired up.
+    #[cfg(target_os = "windows")]
+    let _ = overlay.set_ignore_cursor_events(true);
     position_overlay(&overlay);
     let _ = overlay.show();
     Ok(overlay)
