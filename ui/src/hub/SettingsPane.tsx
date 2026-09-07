@@ -42,6 +42,12 @@ const LEVELS: { value: CleanupLevel; label: string; hint: string }[] = [
   { value: "high", label: "High", hint: "Rewrite for brevity and polish." },
 ];
 
+// win.rs stubs trigger_hands_free(), stop_dictation() and cancel_dictation() to
+// empty fns — the Windows driver never routes through the shared state machine
+// the macOS layer uses. So on Windows the hands-free hotkey does nothing, and
+// offering a recorder for it is the UI telling a lie. Show the truth instead.
+const IS_WINDOWS = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
+
 function SectionTitle({ children, sub }: { children: React.ReactNode; sub?: string }) {
   return (
     <div style={{ marginBottom: 14 }}>
@@ -235,6 +241,25 @@ function Field({
   );
 }
 
+function KeyRow({ k, what, live }: { k: string; what: string; live?: boolean }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+      <span
+        style={{
+          flex: "0 0 150px",
+          fontFamily: font.mono,
+          fontSize: 12,
+          color: live ? theme.accent : theme.textFaint,
+          textDecoration: live ? "none" : "line-through",
+        }}
+      >
+        {k}
+      </span>
+      <span style={{ color: live ? theme.textBody : theme.textMuted }}>{what}</span>
+    </div>
+  );
+}
+
 function PermRow({
   ok,
   label,
@@ -405,10 +430,24 @@ export function SettingsPane({
         </div>
       </Card>
 
-      <HandsFreeHotkeyRow
-        value={settings.hands_free_hotkey ?? ""}
-        onChange={(accelerator) => onChange({ ...settings, hands_free_hotkey: accelerator })}
-      />
+      {IS_WINDOWS ? (
+        <Card style={{ marginBottom: 16 }}>
+          <SectionTitle sub="Hold Right Ctrl, speak, release. That is the whole interface on Windows today.">
+            Keys
+          </SectionTitle>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12.5 }}>
+            <KeyRow k="Right Ctrl" what="Hold to record. Release to transcribe, clean up and paste at the cursor." live />
+            <KeyRow k="Hands-free toggle" what="Not wired on Windows — trigger_hands_free() is a stub in win.rs." />
+            <KeyRow k="Esc to cancel" what="Not wired on Windows. Release Right Ctrl and delete the text instead." />
+            <KeyRow k="Pill Stop / X buttons" what="Not wired on Windows. They are live on macOS only." />
+          </div>
+        </Card>
+      ) : (
+        <HandsFreeHotkeyRow
+          value={settings.hands_free_hotkey ?? ""}
+          onChange={(accelerator) => onChange({ ...settings, hands_free_hotkey: accelerator })}
+        />
+      )}
 
       <Card>
         <SectionTitle sub="Grant these to TerraFlow — dots update automatically within a few seconds.">
