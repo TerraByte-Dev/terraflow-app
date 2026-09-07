@@ -25,10 +25,9 @@ const MAIN: NavDef[] = [
   { key: "scratchpad", label: "Scratchpad", icon: "scratchpad" },
 ];
 
-const BOTTOM: NavDef[] = [
-  { key: "settings", label: "Settings", icon: "settings" },
-  { key: "help", label: "Help", icon: "help" },
-];
+// Settings deliberately is NOT here — it lives in the titlebar next to the
+// window controls (see TitleBar.tsx), which is where this app keeps it.
+const BOTTOM: NavDef[] = [{ key: "help", label: "Help", icon: "help" }];
 
 function NavItem({ item, active, onClick }: { item: NavDef; active: boolean; onClick: () => void }) {
   return (
@@ -74,40 +73,9 @@ export function Sidebar({ page, setPage }: { page: Page; setPage: (p: Page) => v
         padding: "20px 14px 16px",
       }}
     >
-      {/* Wordmark + Local badge */}
-      <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "0 8px 20px" }}>
-        <span
-          className="phosphor-glow"
-          style={{
-            fontFamily: font.display,
-            fontSize: 26,
-            lineHeight: 1,
-            letterSpacing: "0.02em",
-            color: theme.accent,
-          }}
-        >
-          TerraFlow
-          <span className="term-caret" style={{ marginLeft: 2 }}>
-            _
-          </span>
-        </span>
-        <span
-          style={{
-            fontFamily: font.lcd,
-            fontSize: 10,
-            letterSpacing: "0.14em",
-            textTransform: "uppercase",
-            color: theme.accentBright,
-            background: theme.accentSoft,
-            border: `1px solid ${theme.accentSoftBorder}`,
-            borderRadius: 3,
-            padding: "2px 6px",
-          }}
-        >
-          Local
-        </span>
-      </div>
-
+      {/* No wordmark here — the titlebar owns identity, and it also reports the
+          active cleanup engine. Two copies of the name in one window is one
+          copy too many. */}
       <nav style={{ display: "flex", flexDirection: "column", gap: 3 }}>
         {MAIN.map((n) => (
           <NavItem key={n.key} item={n} active={page === n.key} onClick={() => setPage(n.key)} />

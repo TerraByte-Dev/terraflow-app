@@ -62,7 +62,7 @@ The `ort-coreml` feature is **never enabled** in Handy. `cjpais/Handy/src-tauri/
 
 **Corroborating (non-ORT) Apple-Silicon Parakeet points (OBSERVED):** mac-whisper-speedtest M4 Pro 24 GB short clip — `parakeet-mlx` (MLX/GPU) **0.4995 s**, `fluidaudio-coreml` (ANE) **0.1935 s**. ORT-CPU is slower than the MLX-GPU 0.4995 s on the same clip → ORT-CPU short-clip ≳0.5 s, consistent with the table.
 
-**CoreML-EP-for-Parakeet estimate (if WhimprFlow enabled `ort-coreml` itself):** best case CoreML accelerates only an fp16/fp32-re-exported encoder while the int8→fp cost doubles model memory; decoder loop stays on CPU and dominates short-utterance latency; expected **no better, likely worse, than the ~30×/mid-tier CPU numbers above**, and **UNMEASURED**. Do not treat any CoreML-EP Parakeet figure as real until benchmarked on-device.
+**CoreML-EP-for-Parakeet estimate (if TerraFlow enabled `ort-coreml` itself):** best case CoreML accelerates only an fp16/fp32-re-exported encoder while the int8→fp cost doubles model memory; decoder loop stays on CPU and dominates short-utterance latency; expected **no better, likely worse, than the ~30×/mid-tier CPU numbers above**, and **UNMEASURED**. Do not treat any CoreML-EP Parakeet figure as real until benchmarked on-device.
 
 ---
 
@@ -98,10 +98,10 @@ Budget: perceived ~300–500 ms; committed <900 ms; 10 s utterance; batch finali
 
 **Answer:** The single-engine ORT/Parakeet **CPU** path meets the perceived ~300–500 ms budget **only on top-tier M4 Max/Pro silicon, and only marginally**. On the **mid-tier Apple-Silicon laptop the question specifies (base M-series Air, M1)** it lands at **~600–1000+ ms end-to-end** — it **misses the perceived budget outright** and, for longer utterances, **risks the committed <900 ms budget**, while burning multi-watt CPU bursts on an always-resident app. Routing through the CoreML EP does **not** rescue this: the int8 QDQ encoder and LSTM transducer decoder are unsupported and fall back to CPU (Q1), and there is **no measured evidence** it helps — it is likely a regression on the ~200-call decoder loop.
 
-**Therefore WhimprFlow must keep FluidAudio as a Mac-only ASR backend behind an engine-abstraction trait from v1.** This does reintroduce the Swift dependency the Tauri+Rust pivot aimed to remove, and it forks the "one codebase" promise **at the ASR-engine seam only** — which is the right and minimal place to fork:
+**Therefore TerraFlow must keep FluidAudio as a Mac-only ASR backend behind an engine-abstraction trait from v1.** This does reintroduce the Swift dependency the Tauri+Rust pivot aimed to remove, and it forks the "one codebase" promise **at the ASR-engine seam only** — which is the right and minimal place to fork:
 - Handy already models ASR as a swappable engine (`LoadedEngine` enum: `TranscribeCpp` vs ONNX), so the trait boundary is a natural, low-cost seam — not a rewrite. (OBSERVED, oss-clones track.)
 - Everything else stays shared Rust/Tauri: hotkey/CGEventTap, text injection, VAD, LLM cleanup, UI. Only the Mac ASR backend calls into a small Swift/FluidAudio (or FFI/sidecar) shim; Windows uses `transcribe-rs`/`ort` CPU (or DirectML/CUDA) Parakeet.
-- Fallback ladder on Mac: FluidAudio (ANE, primary) → `transcribe-rs` ONNX CPU (portable fallback if CoreML model compile fails). WhimprFlow gets ANE-class latency + power on Mac and keeps a single ORT path on Windows.
+- Fallback ladder on Mac: FluidAudio (ANE, primary) → `transcribe-rs` ONNX CPU (portable fallback if CoreML model compile fails). TerraFlow gets ANE-class latency + power on Mac and keeps a single ORT path on Windows.
 
 **One-line decider:** FluidAudio ANE = ~150–250 ms at low power (OBSERVED); best-case ORT-CPU = ~400 ms on an M4 Max and ~700–1000 ms on the mid-tier target (OBSERVED 30× top-tier + INFERRED scaling); the CoreML EP cannot run the transducer on the ANE (OBSERVED op-list). The ~4–6× latency gap and the order-of-magnitude power gap on an always-resident app justify a Mac-only FluidAudio backend behind a trait.
 
@@ -117,7 +117,7 @@ Budget: perceived ~300–500 ms; committed <900 ms; 10 s utterance; batch finali
 - Unmeasured: actual on-device RTF/latency of Parakeet-TDT-0.6B via ort/transcribe-rs CPU EP on M1/M2/M3/M4-base (mid-tier) and M4 Pro — only the M4 Max ~30x CPU point is published; the mid-tier figures here are core/bandwidth-scaled estimates and should be benchmarked on real hardware before finalizing the budget.
 - Unmeasured: whether enabling ort-coreml with an fp16/fp32-re-exported Parakeet encoder yields any net speedup over CPU on Apple Silicon (encoder-only CoreML while decoder stays CPU) — no published number exists; needs a direct on-device test.
 - No published watt/mAh numbers quantifying FluidAudio ANE vs ort-CPU Parakeet energy per transcription on Apple Silicon — the power advantage is directional (ANE design goal) but not numerically benchmarked.
-- Exact ort 2.0.0-rc.12 CoreML::default() config (ModelFormat NeuralNetwork vs MLProgram, default MLComputeUnits) was not fetched from ort source; moot for Handy (not enabled) but relevant if WhimprFlow enables ort-coreml itself.
+- Exact ort 2.0.0-rc.12 CoreML::default() config (ModelFormat NeuralNetwork vs MLProgram, default MLComputeUnits) was not fetched from ort source; moot for Handy (not enabled) but relevant if TerraFlow enables ort-coreml itself.
 - FFI/integration cost of calling FluidAudio (Swift) from a Tauri/Rust core — swift-bridge vs C-ABI shim vs XPC sidecar — not yet scoped; determines how heavy the reintroduced Swift dependency actually is.
 
 ## Sources
@@ -136,6 +136,6 @@ Budget: perceived ~300–500 ms; committed <900 ms; 10 s utterance; batch finali
 - https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
 - https://mikeesto.com/posts/parakeet-tdt-06b-v2/
 - https://github.com/anvanvan/mac-whisper-speedtest
-- /Users/mannbellani/WhimprFlow/docs/research/local-asr.md
-- /Users/mannbellani/WhimprFlow/docs/research/oss-clones.md
-- /Users/mannbellani/WhimprFlow/docs/research/macos-architecture.md
+- /Users/mannbellani/TerraFlow/docs/research/local-asr.md
+- /Users/mannbellani/TerraFlow/docs/research/oss-clones.md
+- /Users/mannbellani/TerraFlow/docs/research/macos-architecture.md

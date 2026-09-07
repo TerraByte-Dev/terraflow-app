@@ -1,23 +1,23 @@
 [package]
-name = "whimpr-tauri"
+name = "terraflow-tauri"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [lib]
-name = "whimpr_tauri_lib"
+name = "terraflow_tauri_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-whimpr-core = { path = "../crates/whimpr-core" }
-whimpr-ipc = { path = "../crates/whimpr-ipc" }
-whimpr-audio = { path = "../crates/whimpr-audio" }
-whimpr-asr = { path = "../crates/whimpr-asr" }
-whimpr-cleanup = { path = "../crates/whimpr-cleanup" }
+terraflow-core = { path = "../crates/terraflow-core" }
+terraflow-ipc = { path = "../crates/terraflow-ipc" }
+terraflow-audio = { path = "../crates/terraflow-audio" }
+terraflow-asr = { path = "../crates/terraflow-asr" }
+terraflow-cleanup = { path = "../crates/terraflow-cleanup" }
 keyring = "3"
 strsim = "0.11"
 tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }

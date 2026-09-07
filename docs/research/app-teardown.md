@@ -94,7 +94,7 @@ Separate BrowserWindows, each its own webpack entry under `.webpack/renderer/`: 
 - System: **@gnaudio/jabra-js 4.4.4** (Jabra headset button integration; native `jabra-device-connector` for darwin/win/linux), howler 2.2.4 (UI sounds), systeminformation, node-cron, pidusage, ps-tree (process monitoring for per-app context), mac-ca (system CA certs), @grpc/grpc-js 1.14.4 + @protobuf-ts (gRPC transport option), diff-match-patch (+line-and-word variant) for streaming text diffs.
 - Accessibility inspector tooling shipped in Resources: `ax-inspect.mjs`, `ax-inspect-lib.mjs`, `ax-inspect-server.mjs` (dev tool for reading AX trees of target apps — useful reference for our AX insertion code).
 
-### Implications for WhimprFlow clone (INFERRED)
+### Implications for TerraFlow clone (INFERRED)
 - Real Wispr Flow is cloud-dependent for ASR + LLM cleanup; our "fully local by default" is a genuine divergence, not a reimplementation. Match UX (pill geometry, 420 ms morph, Fn push-to-talk / double-tap-lock, screen-saver-level always-on-top all-Spaces window, concealed-clipboard paste + AX focus + failed-paste timer) but supply our own local ASR (e.g. whisper.cpp/Parakeet CoreML) + local cleanup LLM, with a settings toggle to route cleanup to the Claude API — mirroring their existing BYOK/`anthropic` routing path.
 - The paste + global-Fn-monitoring + secure-input handling cannot be done from Electron alone; plan a small native macOS helper (Swift, `LSUIElement`) exactly as they do, talking length-prefixed JSON over stdio.
 - Non-sandboxed, hardened-runtime with `disable-library-validation`/`allow-jit` (Electron requirement); needs Accessibility + Microphone TCC grants; ships a universal Swift helper.

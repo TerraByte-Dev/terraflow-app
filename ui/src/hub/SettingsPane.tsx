@@ -411,7 +411,7 @@ export function SettingsPane({
       />
 
       <Card>
-        <SectionTitle sub="Grant these to WhimprFlow — dots update automatically within a few seconds.">
+        <SectionTitle sub="Grant these to TerraFlow — dots update automatically within a few seconds.">
           Permissions
         </SectionTitle>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

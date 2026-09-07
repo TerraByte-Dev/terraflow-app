@@ -1,6 +1,6 @@
 # Track: v2:7f06610247decda06501e79e83e55518ccefe3ecbc587daedb30e657e312a988
 
-## WhimprFlow auto-learned dictionary — implementation spec (detection / filtering / application)
+## TerraFlow auto-learned dictionary — implementation spec (detection / filtering / application)
 
 **Confidence legend:** `OBS` = observed in a cited primary source; `INF` = inferred engineering judgment. Every reference-implementation code detail below is OBS from the actual GitHub source unless marked INF.
 
@@ -36,18 +36,18 @@ It also injects `<CURRENTLY_SELECTED_TEXT>`, `<CLIPBOARD_CONTEXT>`, `<CURRENT_WI
 - `find_best_match()`: rejects candidate if empty or `len > 50`; length-diff gate = **max 25% length difference** (`(max_len*0.25).max(2.0)`, ≥2 chars always allowed) to stop short words matching long ones ("openai" vs "openaigpt"); `levenshtein_score = levenshtein_dist / max_len` (normalized 0–1); `phonetic_match = soundex(candidate, key)` (bool); **`combined_score = phonetic_match ? levenshtein_score * 0.3 : levenshtein_score`** — a Soundex match multiplies the edit-distance score by 0.3 (large boost); accept iff `combined_score < threshold && < best_score`.
 - **Default `word_correction_threshold = 0.18`** (`src-tauri/src/settings.rs` `default_word_correction_threshold()` returns `0.18`). OBS. So a non-phonetic match needs ≤18% normalized edit distance; a phonetic (Soundex) match needs raw levenshtein_score ≤ 0.60 (0.60×0.3=0.18).
 - `preserve_case_pattern()`: ALL-CAPS→uppercase, Titlecase→capitalize first, else lowercase. `extract_punctuation()` re-attaches leading/trailing punctuation. `&` expansion: "R&D" also generates match-key "randd" so it catches spoken "R and D". OBS.
-- Handy also runs `filter_transcription_output()` after: strips language-specific filler words (`uh/um/uhm/hmm…`, careful not to strip PT "um"=a/an, ES "ha"=has) and collapses 3+ stutter repetitions. OBS — relevant to WhimprFlow's own cleanup stage.
+- Handy also runs `filter_transcription_output()` after: strips language-specific filler words (`uh/um/uhm/hmm…`, careful not to strip PT "um"=a/an, ES "ha"=has) and collapses 3+ stutter repetitions. OBS — relevant to TerraFlow's own cleanup stage.
 
 **Handy's ASR-stage handling** (`src-tauri/src/managers/transcription.rs`, OBS) — directly validates the CRITICAL CONSTRAINT:
 - Custom words become whisper `initial_prompt` (`custom_words.join(", ")`) **only** when `model.supports(Feature::InitialPrompt) && model.arch()=="whisper"`. Comment: *"Attaching the whisper run extension to a non-whisper arch is rejected with INVALID_ARG, so skip it there and let the fuzzy post-correction handle custom words instead."* — i.e. **Parakeet gets ZERO ASR biasing; correction is 100% post-hoc.**
-- Crucial design choice: a `custom_words_already_prompted` flag makes `post_process_transcription_text()` run `apply_custom_words` **only if the words were NOT already fed as initial_prompt** — they use EITHER ASR biasing OR post-correction, never both, to avoid double-application. INF-relevant: for WhimprFlow the LLM cleanup replaces this post-correction stage.
+- Crucial design choice: a `custom_words_already_prompted` flag makes `post_process_transcription_text()` run `apply_custom_words` **only if the words were NOT already fed as initial_prompt** — they use EITHER ASR biasing OR post-correction, never both, to avoid double-application. INF-relevant: for TerraFlow the LLM cleanup replaces this post-correction stage.
 
 ---
 
 ### 1. SUB-PROBLEM 1 — DETECTION (correction capture & diff)
 
 **A. Capture at insertion time** (store a `DictationRecord`, INF design grounded in Wispr teardown facts + AX API OBS):
-- `insertedText` — exact cleaned string WhimprFlow pasted.
+- `insertedText` — exact cleaned string TerraFlow pasted.
 - `targetPID` + `targetBundleID` (from `NSWorkspace.shared.frontmostApplication`).
 - `axElementRef` — the focused `AXUIElement` at paste time. Get it via `AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute, …)` where `systemWide = AXUIElementCreateSystemWide()`. OBS API.
 - `insertionRange` — read `kAXSelectedTextRangeAttribute` (an `AXValue` wrapping `CFRange`) immediately BEFORE and AFTER paste; the delta `[startBefore, startBefore+len(insertedText))` is where your text lives. Also snapshot `kAXNumberOfCharactersAttribute`. OBS attribute names.
@@ -57,7 +57,7 @@ It also injects `<CURRENTLY_SELECTED_TEXT>`, `<CLIPBOARD_CONTEXT>`, `<CURRENT_WI
 
 **B. When to re-read** — three triggers, use all three (INF, each mechanism OBS):
 1. **On next dictation (primary, cheapest, most reliable):** before recording the *next* dictation into the same `axElementRef`/field, re-read `kAXValueAttribute` and diff against `fieldSnapshotAfter`. This is the moment Wispr's teardown shows EditedTextManager firing. Zero polling cost. Handles the dominant real workflow (user fixes the typo, then keeps dictating). *This should be the default and is sufficient for MVP.*
-2. **On focus/app change:** register `AXObserverCreate(pid, callback)` + `AXObserverAddNotification` for `kAXFocusedUIElementChangedNotification` and `kAXValueChangedNotification`/`kAXSelectedTextChangedNotification`; add observer to the run loop (`CFRunLoopAddSource`). Also observe `NSWorkspace.didActivateApplicationNotification`. When focus leaves the field WhimprFlow wrote into, re-read and diff before discarding the record. OBS API names.
+2. **On focus/app change:** register `AXObserverCreate(pid, callback)` + `AXObserverAddNotification` for `kAXFocusedUIElementChangedNotification` and `kAXValueChangedNotification`/`kAXSelectedTextChangedNotification`; add observer to the run loop (`CFRunLoopAddSource`). Also observe `NSWorkspace.didActivateApplicationNotification`. When focus leaves the field TerraFlow wrote into, re-read and diff before discarding the record. OBS API names.
 3. **Debounced timer fallback (optional):** a single-shot re-read ~3–8 s after paste for fields you can still resolve. Avoid continuous polling — it thrashes the AX tree and is what makes AX apps feel slow. INF.
 - **Permissions gate:** `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt: true])`; whole feature is dead without Accessibility grant (same requirement Wispr states for Context Awareness on Mac). OBS.
 - **Fragility to handle (INF):** many targets (most web text fields in Chrome, Electron apps, some Slack surfaces) return empty/garbage `kAXValue`; the `axElementRef` goes stale on navigation. Treat a failed re-read as "no learning signal", never as "user deleted everything". Password fields: skip entirely — Wispr excludes standard macOS secure fields; replicate by checking `kAXRoleAttribute`/`kAXSubroleAttribute` for `AXSecureTextField`. OBS (Wispr behavior).
@@ -107,7 +107,7 @@ Wispr's OBS behavior sets the bar exactly: *"Flow learns distinctive or speciali
 
 **Core mechanism — "spelling authority" in the cleanup prompt** (adapt VoiceInk's `enhancementSystemTemplate` verbatim, OBS wording above). Pass the ASR raw hypothesis as the user message; inject a `<CUSTOM_VOCABULARY>` block; instruct the LLM to *replace phonetically-close transcription mistakes with the exact dictionary spelling, using surrounding context, and NOT to force a term when the text clearly means something else.* This is exactly Wispr's stated design: personalization applied as **CONTEXT to the cleanup LLM, not a hard find-and-replace**, because "LLMs are phenomenal at recall but very low precision" at token-level stylistic rules. OBS (Wispr) + OBS (VoiceInk implements precisely this).
 
-**Should you pass phonetic pairs, not just the correct spelling?** YES — this is the WhimprFlow-specific win over VoiceInk (which passes only the correct word). Because §1 captured the *specific mis-hearing*, inject the mapping, e.g.:
+**Should you pass phonetic pairs, not just the correct spelling?** YES — this is the TerraFlow-specific win over VoiceInk (which passes only the correct word). Because §1 captured the *specific mis-hearing*, inject the mapping, e.g.:
 ```
 <CUSTOM_VOCABULARY>
 Manvi  (ASR often mis-hears as: Monvi, Manvee, Mon vi)
@@ -117,7 +117,7 @@ ChargeBee  (mis-heard as: Charge B, charge bee)
 This gives the LLM the exact `Monvi→Manvi` bridge the arXiv named-entity work shows works: retrieve **Double Metaphone** phonetic candidates + feed `{ASR hypothesis, candidate list, context}` to the LLM. OBS (arXiv 2506.10779 uses Double Metaphone for candidate retrieval + LLM revision; reports improved named-entity recognition on classroom speech).
 
 **How many entries fit in a sub-second budget? PRE-FILTER — do NOT dump the whole dictionary.** (INF, strongly grounded)
-- VoiceInk dumps the entire list (fine for a handful of words) but that does not scale and burns latency/precision. For WhimprFlow, **pre-filter the dictionary to phonetically-plausible candidates for THIS utterance** before injection:
+- VoiceInk dumps the entire list (fine for a handful of words) but that does not scale and burns latency/precision. For TerraFlow, **pre-filter the dictionary to phonetically-plausible candidates for THIS utterance** before injection:
   1. Compute Double Metaphone (primary+alt) codes for every dictionary `wrongSpelling`/`correctSpelling` **once, at add time** (cache on the entry).
   2. At cleanup time, Double-Metaphone-encode each ASR token (+ 2/3-grams to catch split words, à la Handy). Select dictionary entries whose primary OR alternate code matches any utterance token code, OR whose normalized Levenshtein ≤ ~0.34. This is O(tokens × dict) hash compares — sub-millisecond even for thousands of entries.
   3. Inject only the survivors — typically **0–15 entries**. This keeps the added prompt tokens tiny (~a few hundred), preserves the LLM's precision (fewer distractors = fewer false replacements, the exact failure Wispr warns about), and keeps total cleanup well under the sub-second budget.
@@ -160,7 +160,7 @@ Use **Double Metaphone** (Lawrence Philips, 2000) over Soundex: emits primary + 
 
 ## Open questions
 - How reliably can the focused AXUIElement be re-resolved after the user navigates away in Electron/Chromium targets (Slack, VS Code, web fields), where kAXValue is frequently empty or stale? This determines what fraction of corrections are actually detectable in practice.
-- What exact local cleanup model + size does WhimprFlow use? The realistic per-utterance vocabulary-injection ceiling and sub-second budget depend on it (M4 Pro can run 1-8B; token throughput sets the cap).
+- What exact local cleanup model + size does TerraFlow use? The realistic per-utterance vocabulary-injection ceiling and sub-second budget depend on it (M4 Pro can run 1-8B; token throughput sets the cap).
 - Does the design want cross-session cross-context confirmation (require a correction to recur before auto-adding) to reduce dictionary poisoning, accepting slower learning, or single-shot learning like Wispr appears to do?
 - Should the deterministic hard-replace path (VoiceInk WordReplacement / Handy apply_custom_words) be exposed at all, given Wispr deliberately avoids hard find-and-replace for precision reasons, or reserved only for unambiguous starred brand tokens?
 - Exact whisper.cpp build in use and whether it exposes the newer dedicated `hotwords` param (some forks/versions do) in addition to initial_prompt — would slightly change the marginal ASR-stage value.

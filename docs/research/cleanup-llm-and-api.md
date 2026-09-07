@@ -1,7 +1,7 @@
 # Track: v2:908472a98964774fde02f2eaa1392e043504ffc6a2a2e94eadd097f03e35e071
 
 
-# TRACK: Cleanup-LLM Runtime — Local Model + Claude API Toggle (WhimprFlow)
+# TRACK: Cleanup-LLM Runtime — Local Model + Claude API Toggle (TerraFlow)
 
 ## 0. What we are actually cloning — Wispr Flow's cleanup layer (grounding for the whole design)
 
@@ -11,7 +11,7 @@ Primary sources on the real product's architecture (we re-implement from these f
 - **Cleanup LLM = Llama family**, chosen because "Llama is controllable and customizable." Served on Baseten via TensorRT-LLM + a "Chains" multi-step framework. The LLM stage must generate **100+ tokens in <250ms**. They optimize **p90/p99, "don't care at all about p50."** End-to-end **<700ms at p99**. OBSERVED (baseten.co/resources/customers/wispr-flow, publ. 2026-03-24).
 - **User-dictionary / auto-learned vocab = on-device RL policy**: captures user edits/corrections locally, decides when a correction should generalize, and aligns the LLM to the user's style. Note their own admission: "LLMs are phenomenal at recall, but very low precision" at applying personalized stylistic rules token-by-token — i.e. the dictionary is applied as *context to the cleanup LLM*, not as hard find-replace. OBSERVED.
 - ASR is conditioned on speaker characteristics, surrounding app context, and user history. OBSERVED.
-- The shipping product is **cloud-only** (subprocessors: Baseten, OpenAI, Anthropic, Cerebras, AWS), idles at ~800MB RAM / ~8% CPU. OBSERVED (multiple 2026 reviews). WhimprFlow's differentiator is **local-first by default** — so our cleanup layer must hit a similar budget without the cloud round-trip.
+- The shipping product is **cloud-only** (subprocessors: Baseten, OpenAI, Anthropic, Cerebras, AWS), idles at ~800MB RAM / ~8% CPU. OBSERVED (multiple 2026 reviews). TerraFlow's differentiator is **local-first by default** — so our cleanup layer must hit a similar budget without the cloud round-trip.
 
 **Implication for our latency target (300–500ms p50 added cleanup latency):** Wispr's own LLM sub-budget is <200–250ms for ~100 tokens on dedicated GPU + TensorRT. On an M4 Pro that is only reachable for short outputs with a resident, quantized 3–4B model, streaming, and (optionally) speculative decoding. The 300–500ms figure is realistic for the LLM stage *on top of* ASR; a full 50-word (~67-token) cleanup end-to-end is ~600–900ms locally unless mitigated (see §7).
 
@@ -64,7 +64,7 @@ Measured/aggregated numbers (Q4_K_M unless noted). Sources are Apple-Silicon ben
 | First-run / bundling UX | **Hardest to bundle cleanly** (Python + mlx deps), but best perf & pure-Apple. Can embed via a pinned venv or the Swift `mlx-swift` bindings for a native app. | **Best for bundling a native app**: single C++ binary, no Python, link `libllama`/`libmlx`? no — link libllama; ship the GGUF; embeddable in-process (no server needed). | **Best turnkey install UX** but heavyweight: separate daemon, its own model store, background service; and no MLX speedup on 24 GB. |
 | OpenAI-compatible HTTP | `mlx_lm.server` / mlx-openai-server (`/v1/chat/completions`, `/v1/responses`, `client.responses.parse()` w/ Pydantic) | `llama-server` `/v1/chat/completions` (SSE streaming) | `/v1/chat/completions` + native `/api/chat` |
 
-**Recommendation for WhimprFlow (native macOS app, 24 GB, best latency + clean bundling):**
+**Recommendation for TerraFlow (native macOS app, 24 GB, best latency + clean bundling):**
 1. **Primary: embed `llama.cpp` in-process** (link `libllama`, ship the Qwen3-4B Q4_K_M GGUF). Best prefill/TTFT, single native binary, no Python, no daemon, trivial `--mlock`/resident weights, GBNF for optional structured output. This is the most controllable path for hitting the latency budget and the cleanest to ship.
 2. **Optional fast path: MLX** via `mlx-swift` (native Swift, no Python) for users who want the ~1.4–1.8× decode edge — but MLX's win is largest on longer generations/MoE; for ~67-token cleanup outputs the difference vs llama.cpp is small and llama.cpp's better prefill partly offsets it.
 3. **Do NOT depend on Ollama** for the default local path: its MLX backend won't engage on the 24 GB M4 Pro, leaving the slow Go-wrapper llama.cpp path, plus a heavyweight daemon and separate model store. Ollama is fine only as an "advanced users, bring-your-own-server" option behind a custom-endpoint setting.

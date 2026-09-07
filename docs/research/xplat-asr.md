@@ -1,6 +1,6 @@
 # v2-a4cb3b1f60311064aeebc14f03f0d7e14db20
 
-## TRACK: Cross-platform (macOS Apple Silicon + Windows) ASR strategy for WhimprFlow
+## TRACK: Cross-platform (macOS Apple Silicon + Windows) ASR strategy for TerraFlow
 
 ### 0. BOTTOM LINE (recommendation up front)
 
@@ -40,7 +40,7 @@ Batch finalize on key-release (push-to-talk end = endpoint). Compute = model inf
 - `sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2` — **25 European langs**, ~640 MB; `encoder.int8.onnx` 622 MB, `decoder.int8.onnx` 12 MB, `joiner.int8.onnx` 6.1 MB.
 - `sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming.tar.bz2` — English "Unified", ~1.3 GB, still non-streaming in sherpa-onnx.
 
-**CRITICAL — sherpa-onnx has NO streaming Parakeet.** Online/streaming transducers = **Zipformer** (`sherpa-onnx-streaming-zipformer-en-2023-06-26`, etc.), Conformer, LSTM only. Parakeet/Nemotron are offline. So live in-pill preview needs either a Zipformer streaming model or a chunked-Parakeet hack. For push-to-talk WhimprFlow this is fine — batch-finalize on release is the primary path; live preview is optional. **[OBSERVED — online-transducer index]**
+**CRITICAL — sherpa-onnx has NO streaming Parakeet.** Online/streaming transducers = **Zipformer** (`sherpa-onnx-streaming-zipformer-en-2023-06-26`, etc.), Conformer, LSTM only. Parakeet/Nemotron are offline. So live in-pill preview needs either a Zipformer streaming model or a chunked-Parakeet hack. For push-to-talk TerraFlow this is fine — batch-finalize on release is the primary path; live preview is optional. **[OBSERVED — online-transducer index]**
 
 **RTF (OBSERVED, only ARM published):** Parakeet v2 int8 on **Cortex A76 (RK3588 SBC)** greedy_search: 1 thread **0.220 RTF (4.5×)**, 2 thr 0.142, 3 thr 0.118, **4 thr 0.088 RTF (11.4×)**. No official x86/CoreML RTF published. A76 is a low-power 2019-class mobile core → any modern x86 laptop CPU is faster.
 
@@ -90,7 +90,7 @@ So sherpa-onnx GPU = **CUDA (Linux/Win)** + **DirectML (Win)**; CoreML compiles 
 
 **WER:** turbo LibriSpeech-clean 2.10%, FLEURS ~7.75%. **[OBSERVED]**
 
-**Role for WhimprFlow:** best as the **multilingual / better-proper-noun fallback engine** (Whisper honors `initial_prompt` 224-token spelling hints; Parakeet does not) and the **CPU-floor tiny/base fallback**. Not the primary — Parakeet int8 is faster and lighter on the CPU tiers that matter most. **License MIT (code + weights).** Rust: `whisper-rs`. **[OBSERVED]**
+**Role for TerraFlow:** best as the **multilingual / better-proper-noun fallback engine** (Whisper honors `initial_prompt` 224-token spelling hints; Parakeet does not) and the **CPU-floor tiny/base fallback**. Not the primary — Parakeet int8 is faster and lighter on the CPU tiers that matter most. **License MIT (code + weights).** Rust: `whisper-rs`. **[OBSERVED]**
 
 ---
 

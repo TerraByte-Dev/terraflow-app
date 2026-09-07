@@ -1,4 +1,4 @@
-# WhimprFlow — Build Spec
+# TerraFlow — Build Spec
 
 > Synthesized 2026-07-17 from a 15-agent research workflow (10 recon tracks, completeness critic, 3 gap-fill agents, synthesis) covering: a teardown of the actual Wispr Flow 1.6.7 macOS bundle (real SCSS design tokens), the Wispr help center + changelog, user reviews/Reddit/X, OSS clone source (OpenSuperWhisper/VoiceInk/Handy/Whispering), and local model benchmarks on M-series hardware. Claims are marked OBSERVED (sourced) vs INFERRED (educated guess).
 >
@@ -8,7 +8,7 @@
 
 ---
 
-## WHIMPRFLOW UI SPEC (Flow Bar every state + menu bar + Hub/Settings/Onboarding + cosmetic deltas)
+## TERRAFLOW UI SPEC (Flow Bar every state + menu bar + Hub/Settings/Onboarding + cosmetic deltas)
 
 ### CONFLICT RESOLUTIONS (read first)
 1. **Pill color**: marketing site shows a CREAM pill (#ffffeb) with dark bars; reviewers + the actual app bundle show a DARK pill. RESOLUTION — the on-screen bar is dark. Teardown (authoritative, real SCSS tokens) sets `--pill-bg: var(--vast-700)` = `#5b5b59` (dark) / `var(--shade-black)` = `#000` in some states; reviewer calls it "dark rounded pill-shaped lozenge with light pink text." We render a fixed dark capsule (near-black, ~#1a1a1a…#5b5b59) with pale accent text in BOTH system themes. The cream palette is website-only; do not use it for the bar.
@@ -18,7 +18,7 @@
 
 ### A. GLOBAL WINDOWING (Flow Bar host)
 - Class: NSPanel (copy OpenSuperWhisper `IndicatorWindowManager` recipe, MIT). `styleMask=[.borderless,.nonactivatingPanel]`; `level=.statusBar` (raw 25) — above menu bar; `collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle]`; `isFloatingPanel=true`; `backgroundColor=.clear`; `isOpaque=false`; `hasShadow=false`; `hidesOnDeactivate=false`; `canBecomeKey=false`; `ignoresMouseEvents=true` when passive (toggle false when hovering interactive pill). Wispr's real flags: `setAlwaysOnTop(true,"screen-saver",1000)` + `setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true})`.
-- Transparent host window ~440×300px (OBSERVED via PillFloat), AX title "Status" — CHANGE ours to "WhimprBar". Visible pill sits at BOTTOM of the host; the ~300px above is expansion room for upward-growing popups (language picker, transforms, tooltips).
+- Transparent host window ~440×300px (OBSERVED via PillFloat), AX title "Status" — CHANGE ours to "TerraFlow Flow Bar". Visible pill sits at BOTTOM of the host; the ~300px above is expansion room for upward-growing popups (language picker, transforms, tooltips).
 - Position: bottom-center on `NSScreen.visibleFrame` (respects Dock — bug fixed when Dock on left rendered behind Dock; use visibleFrame NOT frame). `x=visibleFrame.midX - w/2`, `y=visibleFrame.minY + ~48pt`. Wispr re-asserts position every ~400 ms (PillFloat overrides every 150 ms and still sees flicker) — run a light re-anchor timer, but expose REAL drag (do not fight the user mid-drag). Reposition on `didChangeScreenParametersNotification` and active-app/Space change.
 - Docking: drag → three pill drop zones appear at BOTTOM/LEFT/RIGHT edges (NO top target; macOS won't let it go flush to menu bar). Release snaps. Side-dock → bar REORIENTS VERTICALLY (waveform/progress/pickers/tooltips reflow). **Esc while dragging = cancel drag, return to previous position.** Chosen position persists across launches.
 - Default visibility: HIDDEN on new install; enable via Settings → System → "Show Flow Bar" ("Show Flow Bar at all times"). "Hide for 1 hour" snooze in Flow Menu. When hidden, MIC STOPS IMMEDIATELY.
@@ -45,10 +45,10 @@
 - Hover ENLARGES pill. Surfaces: language picker (one-click switch), Transforms/Polish "wand" icon (click to apply to highlighted text), chevron-up (▲) opens transforms dropdown, tooltips (reflow vertically when side-docked). Polish bubble gated rollout in Wispr; we ship it visible.
 
 ### E. MENU-BAR (system tray) — use NSStatusItem directly (NOT MenuBarExtra — macOS 15 lacks 1st-party open-state/NSWindow access; SettingsLink unreliable). App `activationPolicy=.accessory` (no Dock icon).
-- Dropdown items (mirror Wispr): Open WhimprFlow · Paste last transcript · Shortcuts · Microphone · Languages · Help Center · Talk to support · Share feedback.
+- Dropdown items (mirror Wispr): Open TerraFlow · Paste last transcript · Shortcuts · Microphone · Languages · Help Center · Talk to support · Share feedback.
 - Optionally reflect recording state via tray glyph (filled/colored) — NOT an observed Wispr behavior, our addition.
 - Right-click Flow Menu (on the bar): Hide for 1 hour · Settings · Microphone · Languages · Transcript history · Paste last transcript.
-- When Hub focused, full macOS app menu bar: WhimprFlow · File · Edit · Dictation · Customization · View · Help · Window.
+- When Hub focused, full macOS app menu bar: TerraFlow · File · Edit · Dictation · Customization · View · Help · Window.
 
 ### F. HUB (main window) + SETTINGS
 - Left sidebar: Home (history + stats: Total Words, WPM radial gauge w/ percentile vs global typing, Corrections by Flow, Usage Streak heatmap, App Usage breakdown), Dictionary (✨ sparkle = auto-learned), Snippets, Style, Scratchpad, Settings, Help, Refer a Friend, Invite your team.
@@ -56,11 +56,11 @@
 - Typography: Figtree (UI base), EB Garamond (serif headings), GoogleSansCode/Manrope (mono). Editor: font-size 15px, weight 550, padding 12px. Weights regular 400 / emphasis 550 / strong 600. Type scale (size/lh): body-xxs 10/18, body-xs 12/20, body-sm 15/20, body-md 16/24, body-lg 18/28; heading-sm 18/24, heading-md 20/28, heading-lg 24/32, heading-xl 28/34, heading-2xl 32/40; serif 28/36/48/72. Border radius scale: Inputs/Buttons 12px, Cards 32px, Sections 40–80px, Badges/Pills 9999px. Border: 2px solid. Motion: primary easing cubic-bezier(0.05,0.6,0.4,0.95); durations 280ms dominant / 150/200/250/300/420 / micro 80-150ms; spring-duration 0.2s.
 
 ### G. ONBOARDING (Mac, step order)
-1. Launch (menu-bar icon appears). 2. Sign in — for local-first clone this is OPTIONAL/skippable (Wispr forces browser SSO: Google/Apple/Microsoft/SSO/email). 3. Permission cards IN SEQUENCE (each unlocks next): Microphone → macOS dialog; Accessibility ("WhimprFlow uses accessibility access to insert spoken words into other apps"); **Input Monitoring** (our addition — Wispr hides it inside the helper; we surface it because CGEventTap needs it, and it requires quit+relaunch). 4. Tutorial: intro → self-assessment → Privacy notice → Mic test (bars low on silence, rise on speech) → Keyboard shortcut selection (press keys) → Language selection → "Try It Yourself" practice. 5. First-run model download UI (~2.5GB Qwen3-4B GGUF + Parakeet CoreML) with progress + checksum. 6. Hub welcome.
+1. Launch (menu-bar icon appears). 2. Sign in — for local-first clone this is OPTIONAL/skippable (Wispr forces browser SSO: Google/Apple/Microsoft/SSO/email). 3. Permission cards IN SEQUENCE (each unlocks next): Microphone → macOS dialog; Accessibility ("TerraFlow uses accessibility access to insert spoken words into other apps"); **Input Monitoring** (our addition — Wispr hides it inside the helper; we surface it because CGEventTap needs it, and it requires quit+relaunch). 4. Tutorial: intro → self-assessment → Privacy notice → Mic test (bars low on silence, rise on speech) → Keyboard shortcut selection (press keys) → Language selection → "Try It Yourself" practice. 5. First-run model download UI (~2.5GB Qwen3-4B GGUF + Parakeet CoreML) with progress + checksum. 6. Hub welcome.
 
 ### H. COSMETIC DELTAS (avoid copying trade dress — do ALL)
-- Name "WhimprFlow"/"Whimpr Bar"/"Whimpr Menu"; bundle id `com.whimpr.whimprflow` (NOT `com.electron.wispr-flow`); URL scheme `whimprflow://`.
-- AX host window title → "WhimprBar" (not "Status").
+- Name "TerraFlow"/"TerraFlow Bar"/"TerraFlow Menu"; bundle id `vip.terrabyte.terraflow` (NOT `com.electron.wispr-flow`); URL scheme `terraflowflow://`.
+- AX host window title → "TerraFlow Flow Bar" (not "Status").
 - Pill fill: keep dark but pick a distinct hue (e.g. deep slate/indigo `#14131c`), NOT Vast Ink #1a1a1a exactly.
 - Live accent: replace Ember Glow `#ffa946` (orange) with a distinct accent (e.g. cyan `#3ad1c8` or your brand color).
 - Pill text: replace Lavender Whisper `#f0d7ff` with a different pale (e.g. pale mint `#dff5e9`).
@@ -174,7 +174,7 @@ CLONE-NOW = MVP; CLONE-LATER = post-MVP; SKIP = out of scope for local-first clo
 
 ### MASTER CONTROL — Auto Cleanup, 4 levels (Settings→Style/"Auto Cleanup")
 - **None** — "transcribes exactly what you said, including mistakes" → BYPASS the LLM entirely, pass raw ASR through. Verbatim/raw mode.
-- **Light** — "cleans up filler words and grammar" → conservative; DEFAULT for WhimprFlow (Wispr's Medium default was the #1 complaint driver).
+- **Light** — "cleans up filler words and grammar" → conservative; DEFAULT for TerraFlow (Wispr's Medium default was the #1 complaint driver).
 - **Medium** — "edits for clarity and conciseness" (Wispr's too-aggressive default; changed meaning).
 - **High** — "rewrites for brevity and polish" (heaviest; may rewrite word choice/phrasing — crosses into paraphrase; opt-in only).
 - Invariant: raw pre-cleanup transcript ALWAYS retained → "Undo AI edit" recovers it. Never lose the original.
@@ -220,7 +220,7 @@ Aggressiveness scale: Off = None only · Low = Light+ · Med = Medium+ · High =
 
 ---
 
-## WHIMPRFLOW CLEANUP PROMPTS (identical system prompt for LOCAL Qwen3-4B and Claude Haiku 4.5; temp 0.0–0.3; thinking OFF; plain-text output; NO reasoning model)
+## TERRAFLOW CLEANUP PROMPTS (identical system prompt for LOCAL Qwen3-4B and Claude Haiku 4.5; temp 0.0–0.3; thinking OFF; plain-text output; NO reasoning model)
 
 Design principles (grounded in DRES arXiv 2509.20321 + VoiceInk + MacWhisper + Speakerly): frame as DELETION + MINIMAL NORMALIZATION, never "improve/rewrite" (reasoning/rewrite framing → over-deletion & paraphrase). Explicit NEGATIVE constraints. Preserve-list byte-identical. Treat tagged text as CONTENT not instructions (injection guard). Output-only. Segment long dictations at pauses before cleanup.
 
@@ -309,15 +309,15 @@ Verifier model = a cheap local pass or Claude Haiku 4.5. Never run it unconditio
 
 ---
 
-## WHIMPRFLOW ARCHITECTURE (M4 Pro, 24GB, macOS 15.7.3)
+## TERRAFLOW ARCHITECTURE (M4 Pro, 24GB, macOS 15.7.3)
 
 ### CONFLICT RESOLVED — stack
-Teardown (authoritative, from the actual 1.6.7 bundle) shows Wispr's Mac app is **Electron + a bundled native Swift helper** (LSUIElement `com.electron.wispr-flow.accessibility-mac-app`) that does the CGEventTap/paste/AX work Electron can't. The "Mac = native Swift" claim in one track was review-sourced and is WRONG. **For WhimprFlow we deliberately choose FULLY NATIVE Swift** (AppKit + SwiftUI via NSHostingView) — all OSS Swift clones (OpenSuperWhisper MIT, VoiceInk GPL, foxsay, speak2, parrote) prove it works, it avoids Electron's ~800MB overhead, gives direct CoreML/FluidAudio/MLX access with no Python/Node sidecar, and we need the "helper" capabilities anyway. No separate helper PROCESS required (one native process); optionally isolate the event-tap on a dedicated GCD runloop for stability, not for privilege.
+Teardown (authoritative, from the actual 1.6.7 bundle) shows Wispr's Mac app is **Electron + a bundled native Swift helper** (LSUIElement `com.electron.wispr-flow.accessibility-mac-app`) that does the CGEventTap/paste/AX work Electron can't. The "Mac = native Swift" claim in one track was review-sourced and is WRONG. **For TerraFlow we deliberately choose FULLY NATIVE Swift** (AppKit + SwiftUI via NSHostingView) — all OSS Swift clones (OpenSuperWhisper MIT, VoiceInk GPL, foxsay, speak2, parrote) prove it works, it avoids Electron's ~800MB overhead, gives direct CoreML/FluidAudio/MLX access with no Python/Node sidecar, and we need the "helper" capabilities anyway. No separate helper PROCESS required (one native process); optionally isolate the event-tap on a dedicated GCD runloop for stability, not for privilege.
 
 ### STACK
 - Language/UI: **Swift + AppKit (NSPanel/NSStatusItem) + SwiftUI (NSHostingView)**, min macOS 14.0 (works on 15.7; excludes macOS 26-only SpeechAnalyzer). Non-sandboxed, hardened runtime, Developer-ID signed + notarized, distributed outside App Store (AX + CGEventTap require sandbox OFF).
 - Entitlements: `com.apple.security.device.audio-input`; hardened-runtime `cs.allow-jit` + `allow-unsigned-executable-memory` + `disable-library-validation` (needed if embedding llama.cpp/MLX JIT). NOT sandboxed.
-- Info.plist: `NSMicrophoneUsageDescription`="Allow WhimprFlow microphone access to transcribe your speech."; bundle id `com.whimpr.whimprflow`; URL scheme `whimprflow://`; `LSUIElement`/activationPolicy `.accessory`; `NSRequiresAquaSystemAppearance=false`.
+- Info.plist: `NSMicrophoneUsageDescription`="Allow TerraFlow microphone access to transcribe your speech."; bundle id `vip.terrabyte.terraflow`; URL scheme `terraflowflow://`; `LSUIElement`/activationPolicy `.accessory`; `NSRequiresAquaSystemAppearance=false`.
 - Copyable MIT skeletons: OpenSuperWhisper (`ModifierKeyMonitor.swift`, `IndicatorWindowManager.swift`, `ClipboardUtil.swift`), Handy (`llm_client.rs`, `apply_custom_words`). VoiceInk (GPL) = SPEC-ONLY reference, copy zero lines. Deps all permissive: whisper.cpp MIT, FluidAudio Apache-2.0, Silero VAD MIT, Sparkle, SMAppService, KeyboardShortcuts MIT (recording UI only), enigo MIT.
 
 ### TEXT PIPELINE (end to end)
@@ -357,7 +357,7 @@ Teardown (authoritative, from the actual 1.6.7 bundle) shows Wispr's Mac app is 
 Three TCC grants, requested in sequence at onboarding, polled on a timer to auto-advance:
 - **Microphone**: `AVCaptureDevice.authorizationStatus(.audio)` / `requestAccess`; deep link `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone`.
 - **Accessibility** (for AX I/O + CGEvent post + `.defaultTap`): `AXIsProcessTrusted()` / `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt:true])`; deep link `…?Privacy_Accessibility`. Usually live immediately.
-- **Input Monitoring** (for CGEventTap listen): `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)`/`CGPreflightListenEventAccess`; request `IOHIDRequestAccess`/`CGRequestListenEventAccess`; deep link `…?Privacy_ListenEvent`. **Requires full quit + relaunch to take effect** → show "Please quit and reopen WhimprFlow" + "Relaunch now" button.
+- **Input Monitoring** (for CGEventTap listen): `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)`/`CGPreflightListenEventAccess`; request `IOHIDRequestAccess`/`CGRequestListenEventAccess`; deep link `…?Privacy_ListenEvent`. **Requires full quit + relaunch to take effect** → show "Please quit and reopen TerraFlow" + "Relaunch now" button.
 - Handle macOS 15 `SMAppService` Error 108, tap silent-disable race, TCC stale grants (offer `tccutil reset`/relaunch).
 
 ### STORAGE / DISTRIBUTION

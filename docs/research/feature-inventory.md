@@ -1,8 +1,8 @@
 # Track: v2:1da0c8e3e54119a0d18f5ce52415cc97b5c89c8fa436c528039e796064a328e6
 
-## Wispr Flow — Complete Feature & Settings Inventory (for WhimprFlow clone)
+## Wispr Flow — Complete Feature & Settings Inventory (for TerraFlow clone)
 
-Confidence tags: **[OBS]** = observed in cited primary source; **[INF]** = inferred. Nearly all below is [OBS] from docs.wisprflow.ai help center unless tagged. NOTE for WhimprFlow: real Wispr Flow is **cloud-only** (audio streamed to backend, ensemble of cloud ASR models); our clone re-implements the same UX/behavior locally — the *behavioral facts* below are the spec, not the transport.
+Confidence tags: **[OBS]** = observed in cited primary source; **[INF]** = inferred. Nearly all below is [OBS] from docs.wisprflow.ai help center unless tagged. NOTE for TerraFlow: real Wispr Flow is **cloud-only** (audio streamed to backend, ensemble of cloud ASR models); our clone re-implements the same UX/behavior locally — the *behavioral facts* below are the spec, not the transport.
 
 ---
 
@@ -218,7 +218,7 @@ Settings→System→Notifications (Mac/Win only; mobile = single toggle): **Sugg
 - **Guided product tours** (team features intro). **Refer a Friend** referral link. **Add Wispr Flow to LinkedIn profile** badge. **Route dictation to Slack/Email/Calendar** (article title exists but content is generic shortcut config — likely deep-link routing to open app + insert). **Retry failed transcriptions**, **Reset & restart**, **Re-verify permissions after update**, **macOS Secure Keyboard Entry (Secure Event Input) blocks shortcuts** fix, **Logitech MX Master / Logi Options mouse buttons** fix. Accessibility: keyboard nav + screen reader support article.
 
 ---
-### KEY IMPLEMENTATION NOTES for WhimprFlow (local-first clone)
+### KEY IMPLEMENTATION NOTES for TerraFlow (local-first clone)
 - Real Wispr = cloud ASR ensemble (Scribe/Gemini/Whisper) + cloud formatter LLM. **Clone target**: local ASR (e.g. whisper.cpp / parakeet / MLX Whisper on M4 Pro) + local cleanup LLM, with a settings toggle to route the **cleanup/Polish/Command layer to Claude API** instead (matches Wispr's OFF-by-default cloud posture but inverted default).
 - The **"cleanup LLM" maps to Wispr's Polish/Auto-Cleanup/formatter** — the 5 Polish rules + Auto-Cleanup levels (None/Light/Medium/High) + Backtrack + Smart Formatting + Style tone are all prompt-driven post-processing on raw ASR text. This is the natural Claude-API integration point.
 - Push-to-talk default **Fn** (macOS) — note Fn key capture on macOS requires special handling; provide Ctrl+Opt fallback exactly like Wispr.

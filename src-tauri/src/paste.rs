@@ -170,7 +170,7 @@ mod imp {
 
     /// The app macOS holds responsible for what we do — `None` when that's us.
     ///
-    /// TCC never asks "is this WhimprFlow?". It asks the *responsible process*,
+    /// TCC never asks "is this TerraFlow?". It asks the *responsible process*,
     /// which is whoever launched us: ourselves when opened from Finder or the
     /// Dock, the terminal when started from a shell — which is how the
     /// build-from-source instructions in the README get you here on the very
@@ -179,7 +179,7 @@ mod imp {
     /// under a terminal and microphone granted/Accessibility not granted under
     /// itself. Every row was answering about the terminal.
     ///
-    /// In that state the reader can toggle WhimprFlow on and off in the
+    /// In that state the reader can toggle TerraFlow on and off in the
     /// Microphone list all day and this row will never move, because the switch
     /// they are flipping is not the one being read. Better to say whose switch
     /// counts than to keep repeating "not granted" at someone doing everything

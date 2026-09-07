@@ -3,6 +3,7 @@ import { font, t } from "../tokens/values";
 import { theme } from "./theme";
 import { Onboarding } from "./Onboarding";
 import { Sidebar, type Page } from "./Sidebar";
+import { TitleBar } from "./TitleBar";
 import { Home } from "./Home";
 import { Insights } from "./Insights";
 import { DictionaryPane } from "./DictionaryPane";
@@ -110,7 +111,7 @@ const SOON: Partial<Record<Page, { icon: IconName; title: string; desc: string }
   style: {
     icon: "style",
     title: "Style",
-    desc: "Tune WhimprFlow's tone and formatting so cleaned-up text always sounds like you.",
+    desc: "Tune TerraFlow's tone and formatting so cleaned-up text always sounds like you.",
   },
   transforms: {
     icon: "transforms",
@@ -128,14 +129,14 @@ export function App() {
   const [page, setPage] = useState<Page>("home");
   const [settings, setLocalSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [entered, setEntered] = useState(() => {
-    try { return localStorage.getItem("whimpr_onboarding_done") === "1"; } catch { return false; }
+    try { return localStorage.getItem("terraflow_onboarding_done") === "1"; } catch { return false; }
   });
   const [status, setStatus] = useState<Status>(UNKNOWN_STATUS);
   const [lastError, setLastError] = useState<LastError | null>(null);
   const [errorDismissed, setErrorDismissed] = useState(false);
 
   const markEntered = () => {
-    try { localStorage.setItem("whimpr_onboarding_done", "1"); } catch { /* ignore */ }
+    try { localStorage.setItem("terraflow_onboarding_done", "1"); } catch { /* ignore */ }
     setEntered(true);
   };
 
@@ -213,7 +214,7 @@ export function App() {
     let unlisten: (() => void) | undefined;
     import("@tauri-apps/api/event")
       .then(({ listen }) =>
-        listen<LastError>("whimpr://error", (e) => {
+        listen<LastError>("terraflow://error", (e) => {
           setLastError(e.payload);
           setErrorDismissed(false);
         }),
@@ -245,7 +246,7 @@ export function App() {
     : accessibilityLapsed
       ? {
           headline: "Accessibility permission needed",
-          detail: "WhimprFlow can no longer type into other apps — grant it again to keep dictating.",
+          detail: "TerraFlow can no longer type into other apps — grant it again to keep dictating.",
           actionLabel: "Grant Accessibility",
           onAction: () => requestAccessibility(),
         }
@@ -255,15 +256,23 @@ export function App() {
 
   return (
     <div
+      className="crt-scanlines crt-vignette"
       style={{
+        position: "relative",
         display: "flex",
         flexDirection: "column",
         height: "100vh",
+        overflow: "hidden",
         fontFamily: font.lcd,
         color: theme.textBody,
         background: theme.pageBg,
       }}
     >
+      <TitleBar
+        onOpenSettings={() => setPage(page === "settings" ? "home" : "settings")}
+        settingsActive={page === "settings"}
+        engine={settings.cleanup_mode === "open_ai" || settings.cleanup_mode === "anthropic" ? "cloud" : settings.cleanup_mode}
+      />
       {banner && (
         <ErrorBanner
           headline={banner.headline}

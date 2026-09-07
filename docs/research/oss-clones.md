@@ -15,7 +15,7 @@ Confidence tags: **OBS** = observed in a primary source (file/issue/doc); **INF*
 | **OpenSuperWhisper** (starmel/OpenSuperWhisper) | **Swift + SwiftUI/AppKit, native macOS**, Xcode project | whisper.cpp (vendored `Whis/*` bindings) + FluidAudio/Parakeet (`Engines/FluidAudioEngine.swift`) | None built-in (transcription only) | **MIT** (OBS) | **YES, legally** (MIT). Best copyable native-Swift skeleton. |
 | **OpenWhispr** (OpenWhispr/openwhispr) | Electron 41 + React 19 + TS + Tailwind v4 + shadcn/ui, better-sqlite3, Node 24+ | whisper.cpp + sherpa-onnx (Parakeet) | Cloud BYOK (LLM providers) | **MIT** (OBS) | **YES, legally** (MIT). Wrong UI stack (Electron) for us. |
 
-**Key legal takeaway for WhimprFlow (closed-source-capable, native macOS):** the two repos whose architecture matches us best split on license — **VoiceInk (the ideal architectural twin) is GPLv3 and therefore code-untouchable**; **OpenSuperWhisper (MIT) is the copyable native-Swift skeleton**. Handy/OpenWhispr are MIT but wrong UI stack. Practical plan: **lift MIT code from OpenSuperWhisper + Handy; mine VoiceInk only for design/behavioral specs.**
+**Key legal takeaway for TerraFlow (closed-source-capable, native macOS):** the two repos whose architecture matches us best split on license — **VoiceInk (the ideal architectural twin) is GPLv3 and therefore code-untouchable**; **OpenSuperWhisper (MIT) is the copyable native-Swift skeleton**. Handy/OpenWhispr are MIT but wrong UI stack. Practical plan: **lift MIT code from OpenSuperWhisper + Handy; mine VoiceInk only for design/behavioral specs.**
 
 Dependency licenses relevant to our stack (INF unless noted): whisper.cpp = MIT; sherpa-onnx = Apache-2.0; Silero VAD = MIT; KeyboardShortcuts (Sindre Sorhus) = MIT; `enigo` = MIT/Apache-2.0; `rdev` = MIT; `cpal` = Apache-2.0; FluidAudio = Apache-2.0 (INF — verify). All permissive → safe.
 
@@ -121,7 +121,7 @@ Dependency licenses relevant to our stack (INF unless noted): whisper.cpp = MIT;
 
 Wispr Flow baseline (OBS, wisprflow.ai/features + reviews): auto-edit (filler removal, list/punctuation formatting, "figures out what you meant"), context spelling of uncommon names, **auto-learned dictionary** (corrected spellings auto-added), Command Mode, Whisper Mode (whispered speech), Course Correction (mid-sentence fixes), cross-device sync of dictionary/snippets, cloud latency <700 ms p99 (Baseten) / ~1–2 s felt, 100+ languages, **cloud-only, no offline**.
 
-- **Auto-learned dictionary (biggest gap):** Wispr auto-adds from your corrections. **None** of the OSS apps auto-learn — VoiceInk/Handy require manual vocab entry. INF: WhimprFlow can beat them here by diffing final-edited text vs inserted text and auto-proposing vocab.
+- **Auto-learned dictionary (biggest gap):** Wispr auto-adds from your corrections. **None** of the OSS apps auto-learn — VoiceInk/Handy require manual vocab entry. INF: TerraFlow can beat them here by diffing final-edited text vs inserted text and auto-proposing vocab.
 - **Formatting/cleanup quality:** entirely dependent on the cleanup LLM. Local small models (llama2/3B) give weaker list/punctuation formatting than Wispr's tuned cloud model. VoiceInk has the richest context plumbing but it's **off by default**. Handy's post-process is regex/fuzzy-lite. OpenSuperWhisper/OpenWhispr have essentially **no formatting layer**.
 - **Real-time word-by-word streaming:** VoiceInk whisper = whole-buffer (feels laggy on long dictation); only Handy + streaming ONNX models (Moonshine/Nemotron streaming) show live partials. Wispr streams.
 - **Course-correction / Command mode:** absent everywhere (VoiceInk's "Assistant" panel is adjacent, not equivalent).
@@ -129,7 +129,7 @@ Wispr Flow baseline (OBS, wisprflow.ai/features + reviews): auto-edit (filler re
 - **Whisper Mode (whispered audio):** none special-cases quiet/whispered speech.
 - **Onboarding/permission polish:** OSS apps have rough TCC/Accessibility onboarding (see issues).
 
-WhimprFlow's inherent edge: fully local by default (privacy + zero latency/cost) with a Claude toggle — matching Wispr's quality only when the cloud toggle is on, an acceptable tradeoff on an M4 Pro/24 GB (can run whisper-large-v3-turbo + a 3B cleanup model comfortably).
+TerraFlow's inherent edge: fully local by default (privacy + zero latency/cost) with a Claude toggle — matching Wispr's quality only when the cloud toggle is on, an acceptable tradeoff on an M4 Pro/24 GB (can run whisper-large-v3-turbo + a 3B cleanup model comfortably).
 
 ---
 ### 9. NOTABLE OPEN ISSUES = the hard problems to design around (OBS)
@@ -147,14 +147,14 @@ WhimprFlow's inherent edge: fully local by default (privacy + zero latency/cost)
 - **Handy #1618** (open): macOS **stale TCC/Accessibility entries after update/reinstall** silently break input automation; onboarding window loses foreground after the mic prompt. **Detect "configured but non-functional" Accessibility and offer a reset path.**
 - **Handy #1706** (open): with push-to-talk off, recording isn't saved or pasted.
 
-**Secure-input fields (password boxes / `EnableSecureEventInput`) — INF:** none of the repos show handling. When a secure field is focused, the OS blocks the CGEventTap from seeing keys and can block synthetic key injection, so both Fn-tap PTT and Cmd+V paste can silently fail. WhimprFlow should detect secure-input state (`IsSecureEventInputEnabled()`) and surface a "can't type into password fields" message rather than dropping text.
+**Secure-input fields (password boxes / `EnableSecureEventInput`) — INF:** none of the repos show handling. When a secure field is focused, the OS blocks the CGEventTap from seeing keys and can block synthetic key injection, so both Fn-tap PTT and Cmd+V paste can silently fail. TerraFlow should detect secure-input state (`IsSecureEventInputEnabled()`) and surface a "can't type into password fields" message rather than dropping text.
 
 ---
 ### 10. RECOMMENDATION — best skeleton + exact files to read
 
 **Best copyable skeleton (MIT, native Swift/AppKit, matches our OS + UI): `starmel/OpenSuperWhisper`.** It already implements, in a form we can legally lift: CGEventTap Fn/Globe hold PTT, NSPanel floating indicator, clipboard-save/paste/restore with layout-safe keycode resolution, whisper.cpp Swift bindings, and FluidAudio/Parakeet. Its gaps (no AI cleanup, no modes, no auto-dictionary) are exactly the features we add.
 
-**Best architectural/behavioral reference (GPL — READ ONLY, copy zero code): `Beingpax/VoiceInk`.** It is the closest twin to WhimprFlow's full feature set (local ASR + Ollama/Anthropic/OpenAI cleanup toggle + screen/selected/clipboard context + modes + vocabulary + pill/notch recorder). Mine it for design decisions, prompt structure, state machine, and dimensions only.
+**Best architectural/behavioral reference (GPL — READ ONLY, copy zero code): `Beingpax/VoiceInk`.** It is the closest twin to TerraFlow's full feature set (local ASR + Ollama/Anthropic/OpenAI cleanup toggle + screen/selected/clipboard context + modes + vocabulary + pill/notch recorder). Mine it for design decisions, prompt structure, state machine, and dimensions only.
 
 **Secondary MIT reference: `cjpais/Handy`** for the model catalog (speed/accuracy scores), multi-engine transcription abstraction, streaming path, and provider-agnostic LLM client (incl. Anthropic headers).
 

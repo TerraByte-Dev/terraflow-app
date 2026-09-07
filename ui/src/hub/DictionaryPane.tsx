@@ -84,7 +84,7 @@ function AddForm({ onDone }: { onDone: () => void }) {
             autoFocus
             value={correct}
             onChange={(e) => setCorrect(e.target.value)}
-            placeholder="e.g. WhimprFlow"
+            placeholder="e.g. TerraFlow"
             style={inputStyle}
             onKeyDown={(e) => {
               if (e.key === "Enter") void submit();
@@ -203,7 +203,7 @@ export function DictionaryPane() {
             Dictionary
           </h1>
           <p style={{ color: theme.textMuted, fontSize: 14, margin: "8px 0 0" }}>
-            Teach WhimprFlow the words, names, and jargon it should always get right.
+            Teach TerraFlow the words, names, and jargon it should always get right.
           </p>
         </div>
         <Button variant="accent" onClick={() => setAdding((a) => !a)}>
@@ -283,7 +283,7 @@ export function DictionaryPane() {
           {filtered.length === 0 ? (
             <div style={{ padding: "30px 8px", textAlign: "center", color: theme.textFaint, fontSize: 13.5 }}>
               {entries.length === 0
-                ? "No words yet. Add one, or WhimprFlow will auto-learn the terms you correct."
+                ? "No words yet. Add one, or TerraFlow will auto-learn the terms you correct."
                 : `No words match “${query}”.`}
             </div>
           ) : (

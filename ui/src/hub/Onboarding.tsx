@@ -108,7 +108,7 @@ export function Onboarding({
   onEnter: () => void;
 }) {
   // A backstop poll. The state actually flips on the heartbeat Rust pushes at
-  // us (`permissions::watch` → `whimpr://permissions`), because this webview
+  // us (`permissions::watch` → `terraflow://permissions`), because this webview
   // stops running timers within seconds of its window going away — and the
   // reader grants the microphone from System Settings, i.e. with this window
   // behind it or closed to the tray.
@@ -144,7 +144,7 @@ export function Onboarding({
       <div style={{ width: 560, maxWidth: "100%" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
           <div style={{ fontFamily: font.display, fontSize: 30, fontWeight: 600, color: theme.textStrong }}>
-            Set up WhimprFlow
+            Set up TerraFlow
           </div>
           <span
             style={{
@@ -163,7 +163,7 @@ export function Onboarding({
           </span>
         </div>
         <p style={{ color: theme.textMuted, lineHeight: 1.5, margin: "0 0 24px" }}>
-          Grant these to <b>WhimprFlow</b>, in order. Each turns green here the moment macOS applies
+          Grant these to <b>TerraFlow</b>, in order. Each turns green here the moment macOS applies
           it — no relaunch needed.
         </p>
 
@@ -181,10 +181,10 @@ export function Onboarding({
           n={2}
           title="Microphone"
           // macOS can be answering about a different app entirely (whatever
-          // launched us), in which case granting WhimprFlow here can never turn
+          // launched us), in which case granting TerraFlow here can never turn
           // this row green — so say whose switch actually counts rather than
           // repeating "not granted" at someone doing everything right.
-          detail={status.microphone_hint ?? "Lets WhimprFlow hear what you say."}
+          detail={status.microphone_hint ?? "Lets TerraFlow hear what you say."}
           done={mic}
           active={acc && !mic}
           locked={!acc}
@@ -219,11 +219,11 @@ export function Onboarding({
             background: canEnter ? theme.accentDeep : theme.textFaint,
           }}
         >
-          {canEnter ? "Enter WhimprFlow →" : "Grant Accessibility + Microphone to continue"}
+          {canEnter ? "Enter TerraFlow →" : "Grant Accessibility + Microphone to continue"}
         </button>
 
         <p style={{ fontSize: 12, color: theme.textFaint, lineHeight: 1.5, marginTop: 16 }}>
-          If a permission stays grey after you flip it on in System Settings, toggle WhimprFlow off
+          If a permission stays grey after you flip it on in System Settings, toggle TerraFlow off
           and back on in that pane — the state here will update within a second.
         </p>
       </div>

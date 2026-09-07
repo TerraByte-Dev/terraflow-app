@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run WhimprFlow in development: starts the Vite UI server + the app with hot reload.
+# Run TerraFlow in development: starts the Vite UI server + the app with hot reload.
 # The app loads its UI from the dev server, so the pill actually renders.
 set -e
 cd "$(dirname "$0")"

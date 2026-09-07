@@ -49,7 +49,7 @@ function Banner() {
           Cleanup works anywhere you write.
         </div>
         <p style={{ color: t.inkDim, fontSize: 14, lineHeight: 1.55, margin: "10px 0 0" }}>
-          Hold your key, speak, and WhimprFlow types clean text wherever your cursor is.
+          Hold your key, speak, and TerraFlow types clean text wherever your cursor is.
         </p>
       </div>
     </div>

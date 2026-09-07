@@ -83,7 +83,7 @@ export const EMPTY_STATS: StatsSummary = {
   last7_words: [0, 0, 0, 0, 0, 0, 0],
 };
 
-// Must agree with `Settings::default()` in crates/whimpr-core/src/settings.rs —
+// Must agree with `Settings::default()` in crates/terraflow-core/src/settings.rs —
 // upstream had this at "open_ai" while Rust defaulted to Local, so the Hub
 // showed a cloud engine selected on a machine that had never seen a key.
 export const DEFAULT_SETTINGS: Settings = {
@@ -146,7 +146,7 @@ export type Permissions = Pick<
 export async function onPermissions(cb: (p: Permissions) => void): Promise<() => void> {
   try {
     const { listen } = await import("@tauri-apps/api/event");
-    return await listen<Permissions>("whimpr://permissions", (e) => cb(e.payload));
+    return await listen<Permissions>("terraflow://permissions", (e) => cb(e.payload));
   } catch {
     return () => {};
   }

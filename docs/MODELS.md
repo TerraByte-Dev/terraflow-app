@@ -1,10 +1,10 @@
 # Which model do I download?
 
-WhimprFlow does **not** download models for you — you place them by hand in a
+TerraFlow does **not** download models for you — you place them by hand in a
 folder, and the app picks up whichever ones it finds. This page exists
 because "it tells me to download a ggml-base speech model, which one do I
 download?" was a real support report: the Hugging Face pages this points at
-list dozens of files, and only a few exact names are ones WhimprFlow actually
+list dozens of files, and only a few exact names are ones TerraFlow actually
 looks for.
 
 There are two *separate* models. **You only ever need the first one.**
@@ -30,14 +30,14 @@ https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
 
 Save it with that exact name, no renaming needed. Place it at:
 
-- **macOS**: `~/Library/Application Support/WhimprFlow/models/ggml-base.en.bin`
-- **Windows**: `%APPDATA%\WhimprFlow\models\ggml-base.en.bin`
+- **macOS**: `~/Library/Application Support/TerraFlow/models/ggml-base.en.bin`
+- **Windows**: `%APPDATA%\TerraFlow\models\ggml-base.en.bin`
 
-That's it — restart WhimprFlow and dictation works.
+That's it — restart TerraFlow and dictation works.
 
 ### Want better accuracy? (optional)
 
-WhimprFlow checks for a short list of exact filenames, in this order, and
+TerraFlow checks for a short list of exact filenames, in this order, and
 uses the first (best) one it finds — so a bigger model doesn't need any
 settings change, just drop it in the same folder alongside or instead of the
 base one:
@@ -58,17 +58,17 @@ https://huggingface.co/ggerganov/whisper.cpp/resolve/main/<exact filename>
 
 Any other filename in that repo (quantized `-q5_1`/`-q8_0` variants, non-`.en`
 multilingual models, CoreML `.mlmodelc.zip` bundles, `tiny.en`) is **not**
-recognized by WhimprFlow today — renaming one of those to a name in the table
+recognized by TerraFlow today — renaming one of those to a name in the table
 above will not work; the file format has to match too, not just the name.
 
 ## 2. Local cleanup LLM (Qwen, GGUF) — optional
 
 Skip this section unless you specifically want cleanup to run fully
 on-device/offline instead of via a cloud API key. Everything else in
-WhimprFlow (recording, transcription, pasting) works without it.
+TerraFlow (recording, transcription, pasting) works without it.
 
 Download **one** file, then **rename it to the exact lowercase name shown**
-(Hugging Face's own filenames use mixed case; WhimprFlow's default is
+(Hugging Face's own filenames use mixed case; TerraFlow's default is
 case-sensitive on Linux even though macOS/Windows aren't, so renaming avoids
 any ambiguity), and place it in the same models folder as the Whisper model
 above.
@@ -85,16 +85,16 @@ https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5
 https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
 ```
 
-If both are present, WhimprFlow prefers the 4B one. Then in the Hub, set
+If both are present, TerraFlow prefers the 4B one. Then in the Hub, set
 **Settings → Cleanup Engine → Local**.
 
 ## Checking it worked
 
-Launch WhimprFlow from a terminal (`./dev.sh` on macOS, or run the built
+Launch TerraFlow from a terminal (`./dev.sh` on macOS, or run the built
 `.exe` from PowerShell on Windows) and hold your dictation key. You should see:
 
 ```
-[whimpr] ASR model loaded — ready to transcribe
+[terraflow] ASR model loaded — ready to transcribe
 ```
 
 at startup. If instead you see `ASR model not found at <path>`, the filename

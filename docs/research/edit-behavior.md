@@ -5,7 +5,7 @@
 ### 0. Architecture context (so the cleanup behavior makes sense)
 - **Two-stage pipeline** (OBSERVED, Baseten case study + review synthesis): Stage 1 = ASR/speech recognition; Stage 2 = a **fine-tuned Llama (Meta open-source LLM)** doing "real-time transcript cleanup" based on user context + preferences. The cleanup is an LLM rewrite pass, NOT rule-based find/replace. This is why behavior is fuzzy/contextual, not deterministic.
 - **Model specifics** (OBSERVED, baseten.co/resources/customers/wispr-flow): Llama variant/size NOT disclosed; ASR model NOT disclosed (reviews claim an "OpenAI subprocessor" for ASR — INFERRED/second-hand). Cleanup LLM must "process and generate 100+ tokens in <250 ms"; end-to-end **p99 latency <700 ms**; served on **TensorRT-LLM** via Baseten Chains on AWS. They "optimize p99, not p50."
-- **Cloud-based** by default (audio uploaded, cleaned in cloud, typed into active app). Relevant to WhimprFlow because our clone must reproduce this behavior *locally* — implying a local small LLM (Llama-class) prompted to do the same edit set.
+- **Cloud-based** by default (audio uploaded, cleaned in cloud, typed into active app). Relevant to TerraFlow because our clone must reproduce this behavior *locally* — implying a local small LLM (Llama-class) prompted to do the same edit set.
 - **June 24, 2026 changelog**: they unified onto a single model deployment to fix "inconsistent edits, unwanted word changes, unreliable punctuation" — i.e. cleanup consistency has been an ongoing engineering problem (OBSERVED, wisprflow.ai/whats-new).
 
 ### 1. The master control: "Auto Cleanup" has 4 discrete levels (CRITICAL for spec)
@@ -15,7 +15,7 @@ OBSERVED — wisprflow.ai/whats-new, **April 24, 2026 release** (replaced the ol
 - **Medium** — "edits for clarity and conciseness" (**this was the too-aggressive default** that generated complaints).
 - **High** — "rewrites for brevity and polish" (heaviest; can rewrite phrasing/word choice — crosses the line into paraphrase).
 - **"Undo AI edit"** button in the Home/history tab reveals the raw pre-cleanup transcript; **original dictation is never lost** (OBSERVED, docs + reviews). Important product invariant: raw transcript always retained so users can recover it.
-- WhimprFlow mapping: implement these 4 levels literally as prompt-strength tiers on the local cleanup LLM. None = bypass LLM entirely (pass raw ASR through).
+- TerraFlow mapping: implement these 4 levels literally as prompt-strength tiers on the local cleanup LLM. None = bypass LLM entirely (pass raw ASR through).
 
 ### 2. Filler-word removal
 - **Which fillers** (OBSERVED, features page + docs + multiple reviews): "um," "uh," and "other pauses/verbal placeholders." Reviews/synthesis expand the observed set to: **um, uh, like, you know, basically, literally, I mean** and repeated hesitation sounds ("ahs"). The core doc-confirmed set is **um / uh**; the wider set (like, you know, basically, literally, I mean) is OBSERVED-from-reviews but NOT enumerated in official docs → treat "um/uh/pauses" as guaranteed, the rest as high-confidence.
@@ -33,7 +33,7 @@ OBSERVED — docs.wisprflow.ai/.../smart-formatting-and-backtrack, features page
   - Docs: "I wanted to buy a record as a gift… as a present" → **"I wanted to buy a record as a present."**
   - sidsaladi guide: "We should budget 50K for this, actually, make that 75K." → **"We should budget 75K for this."**
   - eesel review: "We should meet on Tuesday, wait, no, let's do Wednesday" → **"We should meet on Wednesday."** (also given as "meet Tuesday, wait, Wednesday" → "meet Wednesday").
-- **Context preservation (false-trigger avoidance)** — key nuance: the word "actually" is NOT always a delete-signal. Docs verbatim: **"I actually enjoyed the movie"** stays intact because surrounding context doesn't imply a correction. So the cleanup LLM must disambiguate correction-marker vs. intensifier. WhimprFlow must reproduce this with an LLM, not a regex on "actually."
+- **Context preservation (false-trigger avoidance)** — key nuance: the word "actually" is NOT always a delete-signal. Docs verbatim: **"I actually enjoyed the movie"** stays intact because surrounding context doesn't imply a correction. So the cleanup LLM must disambiguate correction-marker vs. intensifier. TerraFlow must reproduce this with an LLM, not a regex on "actually."
 
 ### 4. Stutters / repeated words
 - OBSERVED (reviews/synthesis): **repetitions collapse** — "the the team" → "the team." Duplicate-word / false-start collapse is part of Light+ cleanup. Not separately documented in official help but consistently reported.
@@ -71,7 +71,7 @@ OBSERVED — docs + features page.
 OBSERVED (partial) + INFERRED.
 - **Numbers → digits**: "seven" → "7"; "50K"/"75K" preserved as written forms (docs/guide examples). Spelled numbers become numerals in appropriate contexts.
 - **URLs**: dictated directly into browser address bars (Chrome, Firefox, Edge, Brave, Opera, Samsung Internet, etc.) — formatted as URLs (OBSERVED).
-- **Emails / phone numbers / long digit strings / version strings / dates**: handled but **unreliable** — mrktcorrect review flags: "Numbers in long sequences (phone numbers, version strings, dates) need a visual check before sending." So ITN exists but is a known weak spot → WhimprFlow should treat ITN as best-effort and expect user proofing.
+- **Emails / phone numbers / long digit strings / version strings / dates**: handled but **unreliable** — mrktcorrect review flags: "Numbers in long sequences (phone numbers, version strings, dates) need a visual check before sending." So ITN exists but is a known weak spot → TerraFlow should treat ITN as best-effort and expect user proofing.
 - No documented spoken "at sign"/"dot" macro for email in general dictation (that's the coding path, §9).
 
 ### 9. Technical / code dictation (camelCase, symbols, snake_case)
@@ -125,7 +125,7 @@ OBSERVED — spokenly, booststash, trustpilot, reddit synthesis.
 - spokenly verbatim: *"AI cleanup occasionally over-edits. Multiple reviewers report it 'improving' what they actually said instead of transcribing it accurately, especially on first-person voice or unconventional phrasing."*
 - booststash 30-day test: the AI "corrected" intentionally casual phrasing to formal **twice, changing the meaning**.
 - Under bad audio (wrong mic), it can produce "preposterous hallucinations."
-- Product implication: over-editing is the #1 known failure mode. WhimprFlow should default to a conservative (Light-equivalent) level, expose the raw transcript, and never rewrite word choice unless the user opts into a High tier.
+- Product implication: over-editing is the #1 known failure mode. TerraFlow should default to a conservative (Light-equivalent) level, expose the raw transcript, and never rewrite word choice unless the user opts into a High tier.
 
 ### 14. Under-editing complaints (real users)
 OBSERVED — mrktcorrect, reviews.
@@ -194,7 +194,7 @@ OBSERVED — docs (dictionary), features, reviews.
 | Learning: auto-dict | Type-over correction → add term (✨), filter common words | Always (if enabled) | you fix "Wispr"→spelling | future dictations spell it right instantly |
 | Learning: replacement rule | Deterministic misspelling→correct (1/word) | Always | Flow always writes "Rispr" | auto-replaced with "Wispr" |
 
-### Notes for WhimprFlow implementers
+### Notes for TerraFlow implementers
 - Two SEPARATE editing layers must be modeled: (A) **Auto Cleanup** (4 levels; filler/self-correction/conciseness — the "how much rewriting") and (B) **Personalized Style** (per-app-category cap/punct/spacing/tone — formatting only, never word choice). Don't conflate them.
 - Cleanup is an **LLM rewrite**, not regex — needed for context-sensitive cases ("actually" as intensifier vs correction; "for" vs "four"). Local clone should prompt a small Llama-class model with level-specific system prompts.
 - **Default should be Light**, not Medium — Medium's over-editing is the single most-reported complaint and Wispr's own admitted mistake.

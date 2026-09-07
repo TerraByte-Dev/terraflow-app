@@ -48,11 +48,11 @@
   - **Streaming path:** `start_stream()` → spawns `run_stream_worker()` → opens a `StreamRouter` channel; audio frames fed via `StreamRouter::feed()`; live partials emitted as **`StreamTextEvent`** via `emit_stream_text(committed, tentative)`. `committed` = append-only flicker-free prefix; `tentative` = volatile suffix the model may still rewrite. Also `StreamPhaseEvent` (`phase: StreamPhase::Working`).
   - **Batch path:** `transcribe()` runs synchronously, returns final text after inference.
   - **Gating flag:** streaming only when the loaded session reports `caps.supports_streaming`. **Only transcribe-cpp (Whisper-family) models expose streaming**; **all ONNX engines (Parakeet, Moonshine, SenseVoice, GigaAM, Canary, Cohere) fall back to batch.** If a non-streaming model is selected during `start_stream()`, worker calls `drain_until_finalize()` — silently drains frames so the finalize handshake completes, returns `None`, and the caller **falls back to batch**.
-  - **Takeaway for WhimprFlow:** streaming live-preview is tied to Whisper.cpp models; the fast Parakeet CoreML/ONNX path is **batch-only** in Handy. This directly parallels the WhimprFlow decision — a Parakeet batch path means no free streaming partials.
+  - **Takeaway for TerraFlow:** streaming live-preview is tied to Whisper.cpp models; the fast Parakeet CoreML/ONNX path is **batch-only** in Handy. This directly parallels the TerraFlow decision — a Parakeet batch path means no free streaming partials.
 
 ### VoiceInk (github.com/Beingpax/VoiceInk) — whole-buffer BATCH
 - **OBSERVED:** *"VoiceInk works on **completed audio segments**, so there's latency between stopping recording and seeing text."* Pipeline: global hotkey (default **Cmd+Shift+Space**) → **AVAudioEngine** captures PCM buffers → on stop, transcribe whole buffer → paste.
-- **Models:** embeds **whisper.cpp** (tiny→large) **and NVIDIA Parakeet V2/V3 via FluidAudio** (added v1.20). No streaming/partial-result path documented — it is a **batch finalizer**, same architecture WhimprFlow's simple design would use.
+- **Models:** embeds **whisper.cpp** (tiny→large) **and NVIDIA Parakeet V2/V3 via FluidAudio** (added v1.20). No streaming/partial-result path documented — it is a **batch finalizer**, same architecture TerraFlow's simple design would use.
 
 ### superwhisper — batch-on-utterance for dictation
 - **OBSERVED:** Live system-wide dictation (Option-Space) optimized for **low latency**, but it still **processes the completed utterance** then inserts (batch, not word-streaming). Separate **file transcription** mode for long media. *"Batch transcription produces more accurate results because the model has full context of your utterance."* → confirms industry norm: **buffer utterance → batch → insert**.
@@ -60,7 +60,7 @@
 ### MacWhisper — batch; live dictation "bolted on"
 - **OBSERVED:** Architecturally a **file batch transcriber** (queue 20 files, Neural Engine, sequential). Its dictation mode: *"**2.4 seconds of silence** after you speak before any text appears, **no real-time streaming**, and text drops **all at once** rather than flowing as you speak."* Explicit confirmation that a shipping Mac dictation app does **all-at-once insertion**, no streaming.
 
-### FluidAudio (github.com/FluidInference/FluidAudio) — the streaming option IF WhimprFlow wants true streaming
+### FluidAudio (github.com/FluidInference/FluidAudio) — the streaming option IF TerraFlow wants true streaming
 - **OBSERVED:** Ships **both** backends —
   - **Batch:** `Parakeet TDT v3 (0.6B)` CoreML, multilingual (25 EU langs + JA/ZH). This is the fast batch path (aligns with your "~1 min audio in ~0.5s" fact).
   - **Streaming:** `Parakeet EOU (120M)` CoreML — **true real-time streaming ASR with end-of-utterance detection, English-only.** API: **`StreamingEouAsrManager`** with `loadModels()`, `process(audioBuffer:)`, `finish()`, `reset()`; callbacks **`setEouCallback`** (EOU) + **`partialCallback`** (partial results, carrying text/isFinal/confidence/eouDetected/segmentIndex).
@@ -70,18 +70,18 @@
 
 ---
 
-## ARCHITECTURAL IMPLICATION FOR WhimprFlow (synthesis)
+## ARCHITECTURAL IMPLICATION FOR TerraFlow (synthesis)
 
-- **Wispr Flow itself uses a BATCH-finalizer UX in BOTH modes** — text is never streamed into the field or shown as text in the pill; the only live element is the **waveform**. Every comparable shipping desktop app (VoiceInk, MacWhisper, superwhisper, Handy-default) does the same: **buffer → batch transcribe → single paste.** So a **batch finalizer is the validated, spec-accurate choice** for WhimprFlow to match Wispr Flow; a true streaming path is **NOT required** to replicate the observed behavior.
+- **Wispr Flow itself uses a BATCH-finalizer UX in BOTH modes** — text is never streamed into the field or shown as text in the pill; the only live element is the **waveform**. Every comparable shipping desktop app (VoiceInk, MacWhisper, superwhisper, Handy-default) does the same: **buffer → batch transcribe → single paste.** So a **batch finalizer is the validated, spec-accurate choice** for TerraFlow to match Wispr Flow; a true streaming path is **NOT required** to replicate the observed behavior.
 - **For long hands-free sessions (Q4):** to avoid one huge delay at the 20-min checkmark, mirror Wispr's *internal* trick — **chunk-transcribe rolling audio segments during recording** (Parakeet CoreML batch on e.g. 20–30 s windows, buffered), then run **one LLM cleanup over the concatenated transcript at checkmark** and paste once. This keeps the fast Parakeet batch path (no streaming model needed) while bounding end-of-session latency. User still sees only the waveform.
-- **If WhimprFlow wants live text streaming** (a feature Wispr Flow deliberately does NOT have), the only drop-in local option is **FluidAudio `StreamingEouAsrManager` / Parakeet-EOU-120M** (English-only, 320 ms chunks, partial+EOU callbacks) — but note this would **diverge** from Wispr Flow's actual behavior and Parakeet-TDT-v3 batch cannot stream.
+- **If TerraFlow wants live text streaming** (a feature Wispr Flow deliberately does NOT have), the only drop-in local option is **FluidAudio `StreamingEouAsrManager` / Parakeet-EOU-120M** (English-only, 320 ms chunks, partial+EOU callbacks) — but note this would **diverge** from Wispr Flow's actual behavior and Parakeet-TDT-v3 batch cannot stream.
 - **Waveform note:** matches your established fact — moving white bars, audio-reactive, flat on silence; no text. Keep the pill text-free during recording to be faithful to Wispr Flow.
 
 ## CONFIDENCE NOTES
 - Q1/Q2/Q3 = **OBSERVED** (multiple: Wispr help docs + podfeet review + navigating-app article). High confidence.
 - Q4 user-facing single-paste = **OBSERVED**; internal server-side chunking = **OBSERVED** (troubleshooting doc) but exact chunk boundaries/per-chunk-vs-whole LLM = **INFERRED**.
 - Comparable-app streaming/batch classifications = **OBSERVED** from source/README/reviews (Handy source code strongest — exact fn names verified).
-- The desktop app is cloud-backed (ASR+LLM server-side); WhimprFlow's target is local, so absolute latency numbers differ but the **temporal UX pattern** (batch, paste-once, waveform-only) is what transfers.
+- The desktop app is cloud-backed (ASR+LLM server-side); TerraFlow's target is local, so absolute latency numbers differ but the **temporal UX pattern** (batch, paste-once, waveform-only) is what transfers.
 
 ## Sources
 - https://docs.wisprflow.ai/articles/6391241694-use-flow-hands-free

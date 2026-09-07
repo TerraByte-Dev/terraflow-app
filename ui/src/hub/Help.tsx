@@ -6,7 +6,7 @@ const TIPS: { emoji: string; title: string; body: string }[] = [
   {
     emoji: "🎙️",
     title: "Hold to dictate",
-    body: "Press and hold your dictation key (Fn by default), speak naturally, then release. WhimprFlow transcribes on-device — nothing leaves your Mac unless you choose a cloud cleanup engine.",
+    body: "Press and hold your dictation key (Fn by default), speak naturally, then release. TerraFlow transcribes on-device — nothing leaves your Mac unless you choose a cloud cleanup engine.",
   },
   {
     emoji: "✨",
@@ -16,7 +16,7 @@ const TIPS: { emoji: string; title: string; body: string }[] = [
   {
     emoji: "📖",
     title: "Teach it your vocabulary",
-    body: 'Open Dictionary and add names, jargon, or acronyms it keeps mishearing. Add the correct spelling plus any "also heard as" variants and WhimprFlow will fix them automatically.',
+    body: 'Open Dictionary and add names, jargon, or acronyms it keeps mishearing. Add the correct spelling plus any "also heard as" variants and TerraFlow will fix them automatically.',
   },
   {
     emoji: "🔑",
@@ -28,7 +28,7 @@ const TIPS: { emoji: string; title: string; body: string }[] = [
 export function Help() {
   return (
     <div style={{ maxWidth: 720 }}>
-      <PageTitle sub="A few tips to get the most out of WhimprFlow.">Help</PageTitle>
+      <PageTitle sub="A few tips to get the most out of TerraFlow.">Help</PageTitle>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {TIPS.map((t) => (
           <Card key={t.title}>

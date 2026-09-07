@@ -34,7 +34,7 @@ use serde::Serialize;
 use std::time::Duration;
 
 /// The event the Hub listens on. Payload is a [`Permissions`] snapshot.
-pub const EVENT: &str = "whimpr://permissions";
+pub const EVENT: &str = "terraflow://permissions";
 
 /// How often we re-read macOS while the reader still owes us a permission —
 /// this is the number behind "turns green the moment macOS applies it".
@@ -119,21 +119,21 @@ pub fn resolve_microphone(cached_avf: i64, live_preflight: Option<i32>) -> i64 {
 ///
 /// The only reason this exists is that "not granted" was, for one real reader, a
 /// lie of omission: macOS had already made up its mind about a *different* app,
-/// and no amount of granting WhimprFlow was going to change the answer.
+/// and no amount of granting TerraFlow was going to change the answer.
 pub fn microphone_hint(grant: Grant, charged_to: Option<&str>) -> Option<String> {
     if grant == Grant::Granted {
         return None;
     }
     if let Some(other) = charged_to {
         return Some(format!(
-            "macOS is judging this as {other}, not WhimprFlow — switch {other} on in the \
-             Microphone list, or quit WhimprFlow and reopen it from Applications so it \
+            "macOS is judging this as {other}, not TerraFlow — switch {other} on in the \
+             Microphone list, or quit TerraFlow and reopen it from Applications so it \
              answers for itself."
         ));
     }
     match grant {
         Grant::Refused => Some(
-            "turned down earlier, so macOS won't ask again — switch WhimprFlow on in the \
+            "turned down earlier, so macOS won't ask again — switch TerraFlow on in the \
              Microphone list."
                 .to_string(),
         ),
@@ -224,8 +224,8 @@ mod tests {
     /// > "it didn't recognize that I had given it microphone permissions,
     /// > however after taking them away and restarting the app it worked."
     ///
-    /// Measured on this repo: `tccutil reset Microphone com.whimpr.whimprflow`
-    /// at t=0, then two copies of the same signed WhimprFlow binary sampled in
+    /// Measured on this repo: `tccutil reset Microphone vip.terrabyte.terraflow`
+    /// at t=0, then two copies of the same signed TerraFlow binary sampled in
     /// the same second — the one launched before the change kept answering with
     /// the pre-change value for as long as it lived, the one launched after
     /// answered correctly. That is `cached_avf`: whatever AVFoundation was told
@@ -326,7 +326,7 @@ mod tests {
 
     /// A row macOS will never turn green must say whose switch actually counts.
     /// Measured: the same binary launched from a shell reads the *terminal's*
-    /// microphone answer, so "grant WhimprFlow" is advice that cannot work.
+    /// microphone answer, so "grant TerraFlow" is advice that cannot work.
     #[test]
     fn a_row_that_cannot_go_green_names_the_app_macos_is_actually_judging() {
         let hint = microphone_hint(Grant::NotAsked, Some("Terminal"))

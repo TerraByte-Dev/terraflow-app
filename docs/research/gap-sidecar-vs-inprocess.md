@@ -1,14 +1,14 @@
 # v2-4fb621cb21b643646e1fe95bf39ada8b6f67d
 
-## WhimprFlow native-hook architecture: in-process Rust FFI vs. sidecar helper
+## TerraFlow native-hook architecture: in-process Rust FFI vs. sidecar helper
 
 Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred engineering judgment. Versions/paths exact where given.
 
 ---
 ### 0. HEADLINE ANSWERS
 - **Handy does NOT do the hook "read-only in Rust."** Its shortcut module delegates to the **`handy-keys` crate**, which on Windows uses **`SetWindowsHookExW(WH_KEYBOARD_LL, …)`** and on macOS uses a **direct `CGEventTap` via `objc2_core_graphics` (NOT rdev)**, both **event-consuming**, both on a **dedicated OS thread with its own message loop / CFRunLoop**, and both with **partial recovery logic**. Handy registers hotkeys via **`HotkeyManager::new_with_blocking()`** so its keys **are suppressed**. **[OBS]**
-- **The recovery is asymmetric and incomplete vs. WhimprFlow's spec.** macOS: re-enables the tap on `TapDisabledByTimeout`/`ByUserInput` **and** on a ~100 ms health poll — but only calls `tap_enable`, never a full tap re-create. Windows: reinstalls hooks **only on power/session events** (`WM_POWERBROADCAST`, `WM_WTSSESSION_CHANGE`), **NOT** on the silent LowLevelHooksTimeout removal — which Microsoft states is **undetectable by design**. No dedicated periodic stale-held-key watchdog on either. **[OBS]**
-- **Deciding factor for WhimprFlow:** the in-process **ONNX ASR + llama.cpp LLM that can saturate CPU/GPU** creates two risks a dedicated in-process thread does **not** remove: (1) **scheduler starvation** of the hook thread under full-core inference → callback misses the OS timeout window, and (2) an **inference crash/OOM kills the hook with the whole process**. On Windows the resulting hook loss is **silent + unrecoverable**; on macOS it is recoverable but still drops the push-to-talk press. **→ Recommendation: sidecar on Windows (hard), sidecar strongly advised on macOS; a single shared-Rust sidecar reusing `handy-keys` satisfies the "one codebase" goal AND the isolation.** **[INF, grounded in OBS below]**
+- **The recovery is asymmetric and incomplete vs. TerraFlow's spec.** macOS: re-enables the tap on `TapDisabledByTimeout`/`ByUserInput` **and** on a ~100 ms health poll — but only calls `tap_enable`, never a full tap re-create. Windows: reinstalls hooks **only on power/session events** (`WM_POWERBROADCAST`, `WM_WTSSESSION_CHANGE`), **NOT** on the silent LowLevelHooksTimeout removal — which Microsoft states is **undetectable by design**. No dedicated periodic stale-held-key watchdog on either. **[OBS]**
+- **Deciding factor for TerraFlow:** the in-process **ONNX ASR + llama.cpp LLM that can saturate CPU/GPU** creates two risks a dedicated in-process thread does **not** remove: (1) **scheduler starvation** of the hook thread under full-core inference → callback misses the OS timeout window, and (2) an **inference crash/OOM kills the hook with the whole process**. On Windows the resulting hook loss is **silent + unrecoverable**; on macOS it is recoverable but still drops the push-to-talk press. **→ Recommendation: sidecar on Windows (hard), sidecar strongly advised on macOS; a single shared-Rust sidecar reusing `handy-keys` satisfies the "one codebase" goal AND the isolation.** **[INF, grounded in OBS below]**
 
 ---
 ### 1. WHAT HANDY ACTUALLY DOES (per platform)
@@ -80,14 +80,14 @@ Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred
 - **Second signed/notarized native binary per OS** — macOS: Developer-ID sign + notarize + staple the helper too (and it needs its own TCC grants: Accessibility + Input Monitoring, which require app-quit/relaunch to take effect). Windows: sign a second `.exe`; UIPI/UAC considerations for the hook + SendInput into elevated targets. **[OBS from macOS TCC facts + INF]**
 - **Build/release/versioning** — two artifacts to build, embed, version-match, and keep IPC-schema-compatible; installer must place + register both; auto-update must update both atomically (Wispr uses Squirrel and code-gens the shared schema to avoid drift). **[OBS/INF]**
 - **Distribution weight** — extra binary in the bundle; on Windows a second process in Task Manager. **[INF]**
-- **Language/toolchain split (Wispr's version)** — Wispr uses Swift + C#, i.e. two more toolchains beyond the shell. **This con is avoidable for WhimprFlow:** a **single Rust sidecar reusing `handy-keys`/`enigo`** gives isolation with **one** language across both OSes — closer to the project's "one codebase" goal than Wispr's split. **[INF]**
+- **Language/toolchain split (Wispr's version)** — Wispr uses Swift + C#, i.e. two more toolchains beyond the shell. **This con is avoidable for TerraFlow:** a **single Rust sidecar reusing `handy-keys`/`enigo`** gives isolation with **one** language across both OSes — closer to the project's "one codebase" goal than Wispr's split. **[INF]**
 
 **PROS of all-in-process (Handy model):**
 - One binary, one toolchain, one signing/notarization step, no IPC. **[OBS — Handy ships this way]**
 - Lowest latency; simplest release. **[INF]**
 - **Proven feasible** by Handy/handy-keys with dedicated thread + runloop + consume + partial recovery. **[OBS]**
 
-**CONS of all-in-process:** everything in Q2 — scheduler starvation under saturating inference, no crash isolation, and on Windows an **undetectable, unrecoverable** hook loss. Handy gets away with it partly because it does **not** run a continuous saturating LLM decode next to the hook the way WhimprFlow plans. **[INF]**
+**CONS of all-in-process:** everything in Q2 — scheduler starvation under saturating inference, no crash isolation, and on Windows an **undetectable, unrecoverable** hook loss. Handy gets away with it partly because it does **not** run a continuous saturating LLM decode next to the hook the way TerraFlow plans. **[INF]**
 
 ---
 ### 4. RECOMMENDATION FOR v1
@@ -144,6 +144,6 @@ Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred
 - https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowshookexw
 - https://raw.githubusercontent.com/Narsil/rdev/main/README.md
 - https://raw.githubusercontent.com/phracker/MacOSX-SDKs/master/MacOSX10.15.sdk/System/Library/Frameworks/CoreGraphics.framework/Versions/A/Headers/CGEventTypes.h
-- /Users/mannbellani/WhimprFlow/docs/research/app-teardown.md
-- /Users/mannbellani/WhimprFlow/docs/research/macos-architecture.md
-- /Users/mannbellani/WhimprFlow/docs/research/oss-clones.md
+- /Users/mannbellani/TerraFlow/docs/research/app-teardown.md
+- /Users/mannbellani/TerraFlow/docs/research/macos-architecture.md
+- /Users/mannbellani/TerraFlow/docs/research/oss-clones.md

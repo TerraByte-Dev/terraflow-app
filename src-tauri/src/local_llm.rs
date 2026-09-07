@@ -29,7 +29,7 @@ impl LocalWorker {
     /// read the response (blocks until the line comes).
     pub fn cleanup(
         &mut self,
-        messages: &[whimpr_core::cleanup::CleanupMsg],
+        messages: &[terraflow_core::cleanup::CleanupMsg],
     ) -> anyhow::Result<String> {
         // Size the output budget to the transcript, so a long dictation is not
         // truncated mid-sentence with its last words dropped (Publik Test 2:
@@ -64,27 +64,27 @@ impl Drop for LocalWorker {
     }
 }
 
-/// Platform application-support dir: `~/Library/Application Support/WhimprFlow`
-/// on macOS, `%APPDATA%\WhimprFlow` on Windows.
+/// Platform application-support dir: `~/Library/Application Support/TerraFlow`
+/// on macOS, `%APPDATA%\TerraFlow` on Windows.
 fn app_support_dir() -> PathBuf {
     #[cfg(target_os = "windows")]
     {
         let base = std::env::var("APPDATA").unwrap_or_default();
-        PathBuf::from(base).join("WhimprFlow")
+        PathBuf::from(base).join("TerraFlow")
     }
     #[cfg(not(target_os = "windows"))]
     {
         let home = std::env::var("HOME").unwrap_or_default();
-        PathBuf::from(home).join("Library/Application Support/WhimprFlow")
+        PathBuf::from(home).join("Library/Application Support/TerraFlow")
     }
 }
 
 /// Find the worker binary: next to the app executable (bundled), else the dev build dir.
 pub fn worker_bin_path() -> Option<PathBuf> {
     let exe_name = if cfg!(target_os = "windows") {
-        "whimpr-llm-worker.exe"
+        "terraflow-llm-worker.exe"
     } else {
-        "whimpr-llm-worker"
+        "terraflow-llm-worker"
     };
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -106,7 +106,7 @@ pub fn worker_bin_path() -> Option<PathBuf> {
     #[cfg(not(target_os = "windows"))]
     {
         let home = std::env::var("HOME").unwrap_or_default();
-        let dev = PathBuf::from(home).join("WhimprFlow/target/release/whimpr-llm-worker");
+        let dev = PathBuf::from(home).join("TerraFlow/target/release/terraflow-llm-worker");
         dev.exists().then_some(dev)
     }
 }
@@ -133,16 +133,16 @@ pub fn spawn_default() -> Option<LocalWorker> {
     let bin = worker_bin_path()?;
     let model = model_path();
     if !model.exists() {
-        eprintln!("[whimpr] local model not found at {}", model.display());
+        eprintln!("[terraflow] local model not found at {}", model.display());
         return None;
     }
     match LocalWorker::spawn(&bin, &model) {
         Ok(w) => {
-            eprintln!("[whimpr] local LLM worker started ({})", bin.display());
+            eprintln!("[terraflow] local LLM worker started ({})", bin.display());
             Some(w)
         }
         Err(e) => {
-            eprintln!("[whimpr] local LLM worker failed to start: {e}");
+            eprintln!("[terraflow] local LLM worker failed to start: {e}");
             None
         }
     }

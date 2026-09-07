@@ -140,7 +140,7 @@ function StopButton() {
 export function FlowBar() {
   const [state, setState] = useState<BarState>("idle");
   const [bars, setBars] = useState<number[]>([]);
-  // Set by `whimpr://error`, shown while state === "error". Falls back to a
+  // Set by `terraflow://error`, shown while state === "error". Falls back to a
   // generic line if the error-state event somehow arrives without one (e.g.
   // an older build, or a future ShowBar(Error) call that doesn't go through
   // `diag::report`).
@@ -150,9 +150,9 @@ export function FlowBar() {
     let un1: (() => void) | undefined;
     let un2: (() => void) | undefined;
     let un3: (() => void) | undefined;
-    tauriListen<StateEvent>("whimpr://flowbar/state", (p) => setState(p.state)).then((u) => (un1 = u));
-    tauriListen<WaveformEvent>("whimpr://audio/waveform", (p) => setBars(p.bars)).then((u) => (un2 = u));
-    tauriListen<ErrorEvent>("whimpr://error", (p) => setErrorText(p)).then((u) => (un3 = u));
+    tauriListen<StateEvent>("terraflow://flowbar/state", (p) => setState(p.state)).then((u) => (un1 = u));
+    tauriListen<WaveformEvent>("terraflow://audio/waveform", (p) => setBars(p.bars)).then((u) => (un2 = u));
+    tauriListen<ErrorEvent>("terraflow://error", (p) => setErrorText(p)).then((u) => (un3 = u));
     return () => {
       un1?.();
       un2?.();

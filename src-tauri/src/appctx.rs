@@ -9,7 +9,7 @@
 
 /// Bundle id of the frontmost application — the paste target — e.g.
 /// `com.apple.mail`. Returns `None` when it can't be determined or when
-/// WhimprFlow itself is frontmost (so we don't format for our own Hub window).
+/// TerraFlow itself is frontmost (so we don't format for our own Hub window).
 #[cfg(target_os = "macos")]
 #[allow(unused_unsafe)]
 pub fn frontmost_bundle_id() -> Option<String> {
@@ -21,7 +21,7 @@ pub fn frontmost_bundle_id() -> Option<String> {
         app.bundleIdentifier()?
     };
     let bid = bid.to_string();
-    if bid == "com.whimpr.whimprflow" {
+    if bid == "vip.terrabyte.terraflow" {
         None
     } else {
         Some(bid)

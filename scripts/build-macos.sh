@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Builds WhimprFlow for macOS the way it has to be built to be *installable* by
+# Builds TerraFlow for macOS the way it has to be built to be *installable* by
 # someone who is not the person who built it.
 #
 # v0.1.0 shipped signed with "Apple Development: mannbellani@icloud.com" — a
@@ -103,17 +103,17 @@ cd "$REPO_ROOT/src-tauri"
 
 TARGET_DIR="$REPO_ROOT/target"
 [ -n "$TARGET" ] && TARGET_DIR="$TARGET_DIR/$TARGET"
-APP="$TARGET_DIR/release/bundle/macos/WhimprFlow.app"
+APP="$TARGET_DIR/release/bundle/macos/TerraFlow.app"
 DMG="$(/usr/bin/find "$TARGET_DIR/release/bundle/dmg" -name "*.dmg" -print -quit 2>/dev/null || true)"
 
-[ -d "$APP" ] || { echo "No WhimprFlow.app was produced." >&2; exit 1; }
+[ -d "$APP" ] || { echo "No TerraFlow.app was produced." >&2; exit 1; }
 
 if [ "$NOTARIZE" = "1" ]; then
   # The app first. Submitting it on its own means its ticket exists before the
   # dmg is ever assessed, and a stapled app keeps working with no network.
   if ! xcrun stapler validate "$APP" >/dev/null 2>&1; then
-    echo "==> Notarizing WhimprFlow.app"
-    ZIP="$(mktemp -d)/WhimprFlow.zip"
+    echo "==> Notarizing TerraFlow.app"
+    ZIP="$(mktemp -d)/TerraFlow.zip"
     /usr/bin/ditto -c -k --keepParent "$APP" "$ZIP"
     xcrun notarytool submit "$ZIP" "${NOTARY_ARGS[@]}" --wait
     xcrun stapler staple "$APP"
@@ -126,10 +126,10 @@ if [ "$NOTARIZE" = "1" ]; then
   if [ -n "$DMG" ]; then
     echo "==> Rebuilding the dmg around the stapled app"
     STAGE="$(mktemp -d)"
-    cp -R "$APP" "$STAGE/WhimprFlow.app"
+    cp -R "$APP" "$STAGE/TerraFlow.app"
     ln -s /Applications "$STAGE/Applications"
     rm -f "$DMG"
-    hdiutil create -volname "WhimprFlow" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+    hdiutil create -volname "TerraFlow" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
     rm -rf "$STAGE"
 
     codesign --force --sign "$IDENTITY" --timestamp "$DMG"

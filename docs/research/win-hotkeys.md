@@ -1,11 +1,11 @@
 # v2-9bed8cdbc48f85fa2cc920fd28f6ac8d14fdf
 
-# TRACK: Global hotkeys & push-to-talk on Windows (WhimprFlow)
+# TRACK: Global hotkeys & push-to-talk on Windows (TerraFlow)
 
 Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred/engineering judgment. Target: Windows 10/11, dual-platform one-codebase (Tauri v2 + Rust assumed per project context; the Win32 findings apply equally to a native C++ shell).
 
 ---
-## (a) SEMANTICS — Wispr defaults & WhimprFlow's Windows default
+## (a) SEMANTICS — Wispr defaults & TerraFlow's Windows default
 
 ### Wispr Flow Windows defaults [OBS — docs.wisprflow.ai supported-hotkeys + use-flow-hands-free]
 - **Push-to-talk (hold): `Ctrl + Win`** (L/R agnostic). Hold both → ping → speak → release → paste.
@@ -20,7 +20,7 @@ Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred
 2. **The chorded `Ctrl` "dirties" the `Win` press**, so the shell does NOT open the Start menu on release. The Start menu fires only on a *clean* lone-`Win` down→up with no intervening key; because `Ctrl` is down throughout, the `Win` key-up is not "clean." This largely sidesteps the classic Start-menu problem *without* even needing to suppress the key — the likely reason Wispr picked it. [INF, strong]
 3. `Ctrl+Win`-held is not a common game bind and is unlikely to collide with app shortcuts. Caveat: while `Ctrl+Win` is held, a stray arrow/`D`/`F4` from the other hand triggers virtual-desktop shortcuts (`Win+Ctrl+←/→` switch desktop, `Win+Ctrl+D` new, `Win+Ctrl+F4` close). Rare in practice. [OBS Windows shortcuts]
 
-### Recommended WhimprFlow Windows defaults [INF]
+### Recommended TerraFlow Windows defaults [INF]
 - **Default PTT hold = `Ctrl+Win`** (match Wispr; muscle-memory parity). Hands-free/lock = **double-tap `Ctrl+Win`** or `Ctrl+Win+Space`. Cancel = `Esc` while recording. Command mode = `Ctrl+Win+Alt`.
 - **Ship first-class alternatives** for users where Win-combos are awkward or for gamers: `Ctrl+Alt` (no Win key, low game-conflict), `Right Ctrl` alone, a spare key (`Pause`, `ScrollLock`, `Insert`, `Page Up`), and **mouse `Mouse4`/`Mouse5`/middle**.
 - **Do NOT default to `Fn` on Windows** (firmware-invisible on most PCs — see Fn analysis). This is the key Mac↔Windows divergence: Mac default = `Fn`, Windows default must be `Ctrl+Win`.
@@ -58,8 +58,8 @@ Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred
 
 ### Suppressing `Win` so the Start menu does not open — the "eat-the-keyup" trick [OBS mechanics + INF]
 - Start menu opens on `VK_LWIN`/`VK_RWIN` **key-UP** when the Win press was "clean" (no other key down/consumed in between). [OBS behavior, AHK/MS Q&A]
-- **Because WhimprFlow's default is `Ctrl+Win`, Ctrl already dirties the Win press → Start menu normally will NOT open even without suppression.** [INF, strong]
-- **Robust rule regardless of chord order:** once your trigger has fired (Win seen as part of an active PTT session), **swallow (return 1) the subsequent `Win` key-UP** (and optionally the down) so the shell never sees a clean Win tap. This is the canonical "eat the keyup." Do this only while your session owns the key, so ordinary `Win+E`/`Win+D` still work when WhimprFlow isn't triggering. [OBS/INF]
+- **Because TerraFlow's default is `Ctrl+Win`, Ctrl already dirties the Win press → Start menu normally will NOT open even without suppression.** [INF, strong]
+- **Robust rule regardless of chord order:** once your trigger has fired (Win seen as part of an active PTT session), **swallow (return 1) the subsequent `Win` key-UP** (and optionally the down) so the shell never sees a clean Win tap. This is the canonical "eat the keyup." Do this only while your session owns the key, so ordinary `Win+E`/`Win+D` still work when TerraFlow isn't triggering. [OBS/INF]
 - **Alternative (dummy-key) trick [OBS — AHK pattern]:** inject a throwaway key (AHK uses `vkE8`/an unassigned VK, or a `Ctrl` tap) between the Win down and up so the OS treats the Win press as "not clean." Eating the keyup is simpler and preferred for a hook.
 - **Auto-repeat:** while holding, WM_KEYDOWN repeats stream in. Debounce in the state machine (only the first down starts the session); no `MOD_NOREPEAT` equivalent for a hook — you manage it.
 
@@ -72,7 +72,7 @@ Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred
 
 ### Raw Input API (`RegisterRawInputDevices`) as an alternative [OBS — MS Learn]
 - Register keyboard: `RAWINPUTDEVICE{ usUsagePage=0x01, usUsage=0x06, dwFlags, hwndTarget }`; `RIDEV_INPUTSINK` = receive `WM_INPUT` even when not foreground (**requires a non-NULL `hwndTarget`**); `RIDEV_NOLEGACY` = stop legacy WM_KEY* for *your own* window. Reports key up/down via `RAWKEYBOARD.Flags` (`RI_KEY_BREAK` = up, `RI_KEY_MAKE`, `RI_KEY_E0/E1`). [OBS]
-- **CRITICAL: Raw Input CANNOT suppress/block keystrokes from other apps.** `RIDEV_NOLEGACY` only affects the registering window; it never prevents other apps or the OS from getting the key. [OBS] → Raw Input is a good *low-overhead monitor* (MS even recommends it over LL hooks for pure monitoring) but is **useless for a PTT app that must stop the Win key from opening Start.** For WhimprFlow the hook is mandatory *because of suppression*.
+- **CRITICAL: Raw Input CANNOT suppress/block keystrokes from other apps.** `RIDEV_NOLEGACY` only affects the registering window; it never prevents other apps or the OS from getting the key. [OBS] → Raw Input is a good *low-overhead monitor* (MS even recommends it over LL hooks for pure monitoring) but is **useless for a PTT app that must stop the Win key from opening Start.** For TerraFlow the hook is mandatory *because of suppression*.
 
 ---
 ## (c) RUST / JS LAYERS — key-DOWN + key-UP globally & suppression
@@ -94,14 +94,14 @@ Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred
 - **Known limitations [OBS]:** grab is explicitly **"unstable"** and **cannot modify events** (only pass/drop). The Windows grab callback runs **on the hook thread** → same `LowLevelHooksTimeout` constraint. Historic issues: dropped/duplicated events under load, scancode fidelity in older versions, ecosystem casing bugs. **rdev is the closest off-the-shelf Rust primitive to a suppressing PTT hook**, but grab's instability argues for a hand-rolled hook in a shipping product. [OBS/INF]
 
 ### `windows` crate (windows-rs, official Microsoft) [OBS/INF]
-- MIT OR Apache-2.0. Exposes the raw Win32 to hand-roll the hook: `windows::Win32::UI::WindowsAndMessaging::{SetWindowsHookExW, CallNextHookEx, UnhookWindowsHookEx, WH_KEYBOARD_LL, KBDLLHOOKSTRUCT, HHOOK, MSG, GetMessageW, WM_KEYDOWN/WM_KEYUP/WM_SYSKEYDOWN/WM_SYSKEYUP}` and `...Input::KeyboardAndMouse::{RegisterHotKey, GetAsyncKeyState, SendInput, VIRTUAL_KEY, VK_LWIN, VK_LCONTROL, …}`. **Recommended base for WhimprFlow's custom Windows engine** — full control over suppression, modifier-only triggers, eat-the-keyup, injected-event tagging, no unstable third-party API. [INF, high confidence]
+- MIT OR Apache-2.0. Exposes the raw Win32 to hand-roll the hook: `windows::Win32::UI::WindowsAndMessaging::{SetWindowsHookExW, CallNextHookEx, UnhookWindowsHookEx, WH_KEYBOARD_LL, KBDLLHOOKSTRUCT, HHOOK, MSG, GetMessageW, WM_KEYDOWN/WM_KEYUP/WM_SYSKEYDOWN/WM_SYSKEYUP}` and `...Input::KeyboardAndMouse::{RegisterHotKey, GetAsyncKeyState, SendInput, VIRTUAL_KEY, VK_LWIN, VK_LCONTROL, …}`. **Recommended base for TerraFlow's custom Windows engine** — full control over suppression, modifier-only triggers, eat-the-keyup, injected-event tagging, no unstable third-party API. [INF, high confidence]
 
 ### `libuiohook` / `uiohook-napi` / `iohook` (Node/Electron world) [INF; verify license]
 - C lib (`libuiohook`) → `WH_KEYBOARD_LL` (Win), CGEventTap (mac), X11 XRecord (Linux). Reports **key-down AND key-up globally.** **BUT monitor-only — does NOT suppress/consume events.** Wrappers: `uiohook-napi` (maintained), `iohook` (deprecated, prebuilt-binary pain). **License commonly reported GPL-3.0 → audit before use in a closed-source product.** Because it can't suppress, unsuitable as the primary PTT engine (Start-menu leak). [INF]
 
 ### What Handy actually ships (reconciled) [OBS]
 - `shortcut/mod.rs` selects a backend **at runtime** via a `keyboard_implementation` setting (enum `KeyboardImplementation`, not cfg-gates): **`Tauri`** = `tauri-plugin-global-shortcut` (RegisterHotKey path), or **`HandyKeys`** = Handy's own `handy-keys` lib "for more control"; if HandyKeys init fails it falls back to Tauri and persists that choice.
-- `handy_keys` `Modifiers` enum = `CTRL / OPT / SHIFT / CMD / FN`; strings render platform-aware (`OPT→"alt"`, `CMD→"super"` on Windows/Linux). **`handy-keys` explicitly permits modifier-only combos and the Fn key** — i.e. it is the *hook-based* backend the RegisterHotKey Tauri backend cannot match. Keys parse via `raw.parse::<Hotkey>()`. **No Ctrl+Win Windows default is hardcoded — Handy treats platforms uniformly (CMD→super).** [OBS] → to get Wispr-exact `Ctrl+Win`, WhimprFlow needs the HandyKeys-style hook backend, not the Tauri/RegisterHotKey one.
+- `handy_keys` `Modifiers` enum = `CTRL / OPT / SHIFT / CMD / FN`; strings render platform-aware (`OPT→"alt"`, `CMD→"super"` on Windows/Linux). **`handy-keys` explicitly permits modifier-only combos and the Fn key** — i.e. it is the *hook-based* backend the RegisterHotKey Tauri backend cannot match. Keys parse via `raw.parse::<Hotkey>()`. **No Ctrl+Win Windows default is hardcoded — Handy treats platforms uniformly (CMD→super).** [OBS] → to get Wispr-exact `Ctrl+Win`, TerraFlow needs the HandyKeys-style hook backend, not the Tauri/RegisterHotKey one.
 
 ### Tauri plugin landscape [INF]
 - **Only official global-shortcut plugin = RegisterHotKey-based** (can't do suppressed modifier-only PTT). **No official Tauri hook/suppression plugin.** Options: (1) hand-roll a Rust module with `windows` crate (Win) + `core-graphics`/CGEventTap (mac) — mirrors Handy's `handy-keys`; (2) `rdev`'s `grab`; (3) reuse/port MIT `handy-keys`. Recommendation: **option (1)**.
@@ -116,15 +116,15 @@ Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred
 
 ### Elevated windows & UIPI (User Interface Privilege Isolation) [OBS integrity flags + INF]
 - The `KBDLLHOOKSTRUCT` flag **`LLKHF_LOWER_IL_INJECTED`(0x02)** proves the input stack is integrity-aware. [OBS]
-- **UIPI rule [INF, well-established]:** a hook/app at **Medium IL (normal, non-elevated) cannot see or suppress input directed at a window at High IL (a UAC-elevated / "Run as administrator" app).** So while an elevated window (elevated PowerShell/cmd, Task Manager, RegEdit, many installers) is **focused**, WhimprFlow's non-elevated hook **won't fire and can't suppress** — PTT silently no-ops there, and text injection (`SendInput`/paste) into it is blocked by UIPI too.
+- **UIPI rule [INF, well-established]:** a hook/app at **Medium IL (normal, non-elevated) cannot see or suppress input directed at a window at High IL (a UAC-elevated / "Run as administrator" app).** So while an elevated window (elevated PowerShell/cmd, Task Manager, RegEdit, many installers) is **focused**, TerraFlow's non-elevated hook **won't fire and can't suppress** — PTT silently no-ops there, and text injection (`SendInput`/paste) into it is blocked by UIPI too.
 - **Mitigations [INF]:**
   1. **`uiAccess="true"` in the app manifest** — grants UIPI bypass to drive higher-IL windows. **Requires:** binary **Authenticode-signed**, **installed to a trusted secure path** (`%ProgramFiles%` or `%SystemRoot%\System32`). This is how legit accessibility/dictation tools reach elevated apps. Heavy but correct for parity.
-  2. **Run WhimprFlow elevated (High IL)** — sees Medium/lower-IL windows; blunt, hurts UX (UAC per launch), still can't beat System IL.
+  2. **Run TerraFlow elevated (High IL)** — sees Medium/lower-IL windows; blunt, hurts UX (UAC per launch), still can't beat System IL.
   3. **Accept the gap** + toast ("can't type into an elevated window"). Simplest; most dictation targets (browsers, chat, editors) are Medium IL anyway.
 - Your own `SendInput` from Medium IL is flagged `LLKHF_INJECTED`; you still can't inject INTO a higher-IL app. [OBS/INF]
 
 ### Remote Desktop (RDP) [INF + OBS cross-ref]
-- If WhimprFlow runs **inside** an RDP session, its LL hook works within that session's desktop; local client keystrokes are handled by the RDP client. On disconnect the console locks (Secure Desktop) → hook idle.
+- If TerraFlow runs **inside** an RDP session, its LL hook works within that session's desktop; local client keystrokes are handled by the RDP client. On disconnect the console locks (Secure Desktop) → hook idle.
 - **Injection into RDP client windows is fragile:** VoiceInk #758 (macOS analog) shows direct-typing failing into Remote Desktop; on Windows prefer **clipboard-paste (Ctrl+V)** over per-char `SendInput` when the focused window is an RDP client (`mstsc`), and expect nested-session latency. [OBS cross-ref / INF]
 
 ### Full-screen exclusive games & anti-cheat [INF]
@@ -149,7 +149,7 @@ Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred
 
 **Threading:** one dedicated **hotkey thread** = `SetWindowsHookExW(WH_KEYBOARD_LL, proc, hInstance, 0)` + a `GetMessageW` loop. Callback is allocation-free/lock-free: read `vkCode`/`flags`, update an atomic state machine, push a token to an `mpsc`/`crossbeam` channel consumed by the app thread, then return (1 to suppress owned keys, else `CallNextHookEx`). Keep callback in microseconds to dodge `LowLevelHooksTimeout` silent-removal.
 
-**Ignore self-injection:** drop events where `flags & LLKHF_INJECTED` **and** `dwExtraInfo == WHIMPR_SIGNATURE` (magic stamped on your own `SendInput`).
+**Ignore self-injection:** drop events where `flags & LLKHF_INJECTED` **and** `dwExtraInfo == TERRAFLOW_SIGNATURE` (magic stamped on your own `SendInput`).
 
 **State machine (parity with Mac hold / double-tap-lock / Esc-cancel):**
 - `Idle` → all trigger modifiers of the binding go down (e.g. LCtrl+LWin both pressed) ⇒ start a hold timer (`holdThreshold ≈ 180–250 ms`, cf. OpenSuperWhisper 0.3 s / VoiceInk 0.5 s hybrid) and mark `Armed`.
@@ -171,9 +171,9 @@ Confidence: **[OBS]** = observed in a cited primary source; **[INF]** = inferred
 ## Open questions
 - Real on-device latency/feel of the tauri-plugin-global-shortcut 50ms GetAsyncKeyState-polled Released vs a raw WH_KEYBOARD_LL hook — needs measurement on Windows to confirm the hook is worth hand-rolling for PTT snappiness.
 - Whether handy-keys (Handy's MIT lib) uses rdev or its own WH_KEYBOARD_LL under the hood on Windows, and whether it suppresses keys — mod.rs confirms it is the 'more control' backend but the low-level Windows source was not read this track.
-- Whether uiAccess=true is truly needed for WhimprFlow's target apps or the elevated-window gap is acceptable — depends on how often users dictate into elevated terminals/installers; a product decision.
+- Whether uiAccess=true is truly needed for TerraFlow's target apps or the elevated-window gap is acceptable — depends on how often users dictate into elevated terminals/installers; a product decision.
 - libuiohook / uiohook-napi exact license (reported GPL-3.0) — must be verified before any reuse in a closed-source product.
-- Empirical Defender/AV behavior for unsigned vs OV vs EV-signed builds that install a global LL keyboard hook — needs VirusTotal + Defender ML testing on the actual WhimprFlow binary.
+- Empirical Defender/AV behavior for unsigned vs OV vs EV-signed builds that install a global LL keyboard hook — needs VirusTotal + Defender ML testing on the actual TerraFlow binary.
 - Which specific PC-laptop vendors expose Fn via WMI/ACPI usably (Lenovo BIOS-mapped Fn confirmed) and whether per-vendor support is worth it — likely not for v1.
 - Anti-cheat (Vanguard/EAC/BattlEye) tolerance of the WH_KEYBOARD_LL hook and of Mouse4/5 triggers — needs testing against popular protected games.
 

@@ -221,7 +221,7 @@ function UsageTab({ stats }: { stats: StatsSummary }) {
           <Gauge value={stats.avg_wpm} max={140} />
         </StatCard>
 
-        <StatCard label="Fixes made by WhimprFlow" foot="dictations cleaned">
+        <StatCard label="Fixes made by TerraFlow" foot="dictations cleaned">
           <BigNumber value={fmtCompact(stats.total_sessions)} accent />
         </StatCard>
 
@@ -265,7 +265,7 @@ function VoiceTab() {
           Your Voice
         </div>
         <p style={{ color: theme.textMuted, fontSize: 14, lineHeight: 1.55, maxWidth: 420, margin: "10px auto 0" }}>
-          Tone, pace, and filler-word insights are on the way. As you dictate, WhimprFlow will surface
+          Tone, pace, and filler-word insights are on the way. As you dictate, TerraFlow will surface
           patterns in how you speak — right here.
         </p>
       </div>

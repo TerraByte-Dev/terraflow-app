@@ -4150,6 +4150,99 @@ dependencies = [
 ]
 
 [[package]]
+name = "terraflow-asr"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "hound",
+ "terraflow-core",
+ "whisper-rs",
+]
+
+[[package]]
+name = "terraflow-audio"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "cpal",
+]
+
+[[package]]
+name = "terraflow-cleanup"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "terraflow-core",
+]
+
+[[package]]
+name = "terraflow-core"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "strsim",
+ "terraflow-ipc",
+ "thiserror 1.0.69",
+ "tracing",
+]
+
+[[package]]
+name = "terraflow-ipc"
+version = "0.1.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "terraflow-llm-worker"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "llama-cpp-2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "terraflow-sidecar"
+version = "0.1.1"
+
+[[package]]
+name = "terraflow-tauri"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "arboard",
+ "block2",
+ "keyring",
+ "macos-accessibility-client",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-av-foundation",
+ "objc2-foundation",
+ "serde",
+ "serde_json",
+ "strsim",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-global-shortcut",
+ "terraflow-asr",
+ "terraflow-audio",
+ "terraflow-cleanup",
+ "terraflow-core",
+ "terraflow-ipc",
+ "tracing",
+ "windows 0.58.0",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4911,99 +5004,6 @@ dependencies = [
  "home",
  "once_cell",
  "rustix 0.38.44",
-]
-
-[[package]]
-name = "whimpr-asr"
-version = "0.1.1"
-dependencies = [
- "anyhow",
- "hound",
- "whimpr-core",
- "whisper-rs",
-]
-
-[[package]]
-name = "whimpr-audio"
-version = "0.1.1"
-dependencies = [
- "anyhow",
- "cpal",
-]
-
-[[package]]
-name = "whimpr-cleanup"
-version = "0.1.1"
-dependencies = [
- "anyhow",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "whimpr-core",
-]
-
-[[package]]
-name = "whimpr-core"
-version = "0.1.1"
-dependencies = [
- "anyhow",
- "serde",
- "serde_json",
- "strsim",
- "thiserror 1.0.69",
- "tracing",
- "whimpr-ipc",
-]
-
-[[package]]
-name = "whimpr-ipc"
-version = "0.1.1"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "whimpr-llm-worker"
-version = "0.1.1"
-dependencies = [
- "anyhow",
- "llama-cpp-2",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "whimpr-sidecar"
-version = "0.1.1"
-
-[[package]]
-name = "whimpr-tauri"
-version = "0.1.1"
-dependencies = [
- "anyhow",
- "arboard",
- "block2",
- "keyring",
- "macos-accessibility-client",
- "objc2",
- "objc2-app-kit",
- "objc2-av-foundation",
- "objc2-foundation",
- "serde",
- "serde_json",
- "strsim",
- "tauri",
- "tauri-build",
- "tauri-plugin-global-shortcut",
- "tracing",
- "whimpr-asr",
- "whimpr-audio",
- "whimpr-cleanup",
- "whimpr-core",
- "whimpr-ipc",
- "windows 0.58.0",
 ]
 
 [[package]]

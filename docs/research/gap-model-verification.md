@@ -1,6 +1,6 @@
 # Track: v2:ccee88de3aeddf487764f702e436b048f352cbfef87978cfc8eb9e55330c2c8b
 
-## WhimprFlow model verification — findings (as of 2026-07, primary sources)
+## TerraFlow model verification — findings (as of 2026-07, primary sources)
 
 ### BOTTOM LINE
 - **DEFAULT local model recommendation from the prior pass is CORRECT and VALIDATED.** `Qwen/Qwen3-4B-Instruct-2507` is a **real, released, non-reasoning ("non-thinking") instruct checkpoint**, Apache-2.0, IFEval 83.4, Q4_K_M ≈2.5 GB. It remains the single best real instruction-following model in the ~3–4B range for a bundled, closed-source-capable app because it uniquely combines (a) top confirmed IFEval among permissively-licensed candidates, (b) a clean Apache-2.0 license, (c) non-reasoning/low-latency behavior, and (d) a ~2.5 GB 4-bit footprint inside the 2.5–3 GB budget.

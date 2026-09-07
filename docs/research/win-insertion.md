@@ -2,7 +2,7 @@
 
 ## TRACK: Injecting text at the cursor on WINDOWS (the analog of the Mac AX-insert/clipboard-paste ladder)
 
-Confidence tags: **OBS** = observed in a primary source (MS Learn / GitHub source / issue). **INF** = inferred/engineering judgment or well-established platform knowledge not re-fetched this session. Target = Windows 10 (1809+) / 11, dual-platform WhimprFlow. NOTE: WebSearch budget was exhausted mid-track (200/200); all facts below come from WebFetch of primary docs/source or the local research files. A few items I could not re-fetch (Talon internals, bracketed-paste specifics, AUMID retrieval) are marked INF/known and flagged as open questions.
+Confidence tags: **OBS** = observed in a primary source (MS Learn / GitHub source / issue). **INF** = inferred/engineering judgment or well-established platform knowledge not re-fetched this session. Target = Windows 10 (1809+) / 11, dual-platform TerraFlow. NOTE: WebSearch budget was exhausted mid-track (200/200); all facts below come from WebFetch of primary docs/source or the local research files. A few items I could not re-fetch (Talon internals, bracketed-paste specifics, AUMID retrieval) are marked INF/known and flagged as open questions.
 
 ---
 
@@ -39,7 +39,7 @@ Per-rung failure detection + a user-tunable per-app override table keyed by exe 
 
 **`GetClipboardSequenceNumber` to detect interference (OBS):**
 - `DWORD GetClipboardSequenceNumber()` — per window station; "incremented whenever the contents of the clipboard change or the clipboard is emptied." Returns 0 if no `WINSTA_ACCESSCLIPBOARD`. "If clipboard rendering is delayed, the sequence number is not incremented until the changes are rendered." **Not a notification — do not poll in a tight loop** (OBS).
-- Usage pattern for WhimprFlow: `seq0 = GetClipboardSequenceNumber()` before we touch it → we set our text (seq becomes `seq_ours`) → after paste, before restore, read `seq_now`; if `seq_now != seq_ours` a clipboard manager (Ditto/ClipboardFusion/Win+V) or the target app grabbed/changed the clipboard mid-flight → still restore the user's ORIGINAL saved snapshot (so the transient dictation doesn't stick), but skip the changeCount-guard optimization. (This is the direct Windows analog of macOS `NSPasteboard.changeCount`; OpenSuperWhisper's changeCount-guarded restore, OBS from oss-clones.)
+- Usage pattern for TerraFlow: `seq0 = GetClipboardSequenceNumber()` before we touch it → we set our text (seq becomes `seq_ours`) → after paste, before restore, read `seq_now`; if `seq_now != seq_ours` a clipboard manager (Ditto/ClipboardFusion/Win+V) or the target app grabbed/changed the clipboard mid-flight → still restore the user's ORIGINAL saved snapshot (so the transient dictation doesn't stick), but skip the changeCount-guard optimization. (This is the direct Windows analog of macOS `NSPasteboard.changeCount`; OpenSuperWhisper's changeCount-guarded restore, OBS from oss-clones.)
 - Alternative to polling for "paste finished": `AddClipboardFormatListener(hwnd)` → `WM_CLIPBOARDUPDATE` posts on every change (OBS) — cleaner than sleeping, lets you restore exactly after the target consumed the paste. (Vista+.)
 
 **Clipboard history / cloud-clipboard (Win+V) exclusion — mark dictation sensitive (OBS, high value):**
@@ -47,7 +47,7 @@ Register these format names with `RegisterClipboardFormat` and add them when you
 - **`"ExcludeClipboardContentFromMonitorProcessing"`** — "Place ANY data on the clipboard in this format to prevent ALL clipboard formats being included in the clipboard history OR synchronized to the user's other devices." (Strongest; one dummy byte suffices.)
 - **`"CanIncludeInClipboardHistory"`** — serialized `DWORD` = 0 → exclude from Win+V history; = 1 → force include. "Does not affect synchronization to other devices."
 - **`"CanUploadToCloudClipboard"`** — serialized `DWORD` = 0 → block cloud sync; = 1 → force sync. "Does not affect the local device's clipboard history."
-- These are exactly what Windows Credential Manager and password managers use (OBS). WhimprFlow should set the exclusion flags on the transient dictation so a user's spoken text never lands in Win+V history / Cloud Clipboard — a privacy win Wispr-clones generally miss. (This is the Windows analog of "mark pasteboard as `org.nspasteboard.ConcealedType` / transient" on macOS.)
+- These are exactly what Windows Credential Manager and password managers use (OBS). TerraFlow should set the exclusion flags on the transient dictation so a user's spoken text never lands in Win+V history / Cloud Clipboard — a privacy win Wispr-clones generally miss. (This is the Windows analog of "mark pasteboard as `org.nspasteboard.ConcealedType` / transient" on macOS.)
 
 **Timing / delays (OBS + INF):**
 - `SendInput` is asynchronous — the call returns before the target processes the WM_PASTE (OBS from AHK "Paste and restore clipboard pitfall": "For some heavy consuming applications (Outlook, Teams) the clipboard will be restored before the real pasting"). If you restore too soon, the target pastes the RESTORED (old) content → the #1 clipboard-race bug (OpenSuperWhisper #129/#120/#153 pasted the *previous* transcription, OBS).
@@ -100,7 +100,7 @@ Flags: `KEYEVENTF_EXTENDEDKEY 0x0001`, `KEYEVENTF_KEYUP 0x0002`, `KEYEVENTF_UNIC
 **Surrogate-pair handling (OBS from enigo source):**
 - enigo `text()` (MIT/Apache): for each `char`, `character.encode_utf16(&mut buffer)` → for EACH resulting UTF-16 code unit push `KEYBDINPUT{ dwFlags: KEYEVENTF_UNICODE, wVk: 0, wScan: utf16_unit, dwExtraInfo }`. Astral chars/emoji (>U+FFFF) = high surrogate + low surrogate → **two** INPUT events sent sequentially (correct). Keyup uses `KEYEVENTF_UNICODE | KEYEVENTF_KEYUP`. → 2 INPUTs (down+up) per BMP unit, 4 per astral char.
 - enigo does **not** use `VK_PACKET` explicitly (the OS synthesizes it). (OBS)
-- **`dwExtraInfo` marker:** enigo sets `dwExtraInfo = EVENT_MARKER` (a magic constant) on every synthetic event (OBS: `dw_extra_info.unwrap_or(crate::EVENT_MARKER as usize)`). **WhimprFlow must do the same** — tag every injected event with a private `dwExtraInfo` magic so its OWN global low-level keyboard hook (`WH_KEYBOARD_LL`, used for the push-to-talk hotkey) can `if (info->dwExtraInfo == OUR_MARKER) return CallNextHookEx(...)` and ignore its own injection → prevents feedback loops (the Windows analog of the macOS CGEventTap self-event problem).
+- **`dwExtraInfo` marker:** enigo sets `dwExtraInfo = EVENT_MARKER` (a magic constant) on every synthetic event (OBS: `dw_extra_info.unwrap_or(crate::EVENT_MARKER as usize)`). **TerraFlow must do the same** — tag every injected event with a private `dwExtraInfo` magic so its OWN global low-level keyboard hook (`WH_KEYBOARD_LL`, used for the push-to-talk hotkey) can `if (info->dwExtraInfo == OUR_MARKER) return CallNextHookEx(...)` and ignore its own injection → prevents feedback loops (the Windows analog of the macOS CGEventTap self-event problem).
 - Combos (enigo `key()`): VK → scancode via `MapVirtualKey(vk, MAPVK_VK_TO_VSC_EX)`, add `KEYEVENTF_EXTENDEDKEY` for nav cluster/right-side modifiers (OBS). This is the KEYEVENTF_SCANCODE path — more robust for games/apps that read scancodes than the VK path.
 
 **Speed / batching (OBS/INF):** char-by-char is slow; batch the whole string's INPUT array into a SINGLE `SendInput(n, arr, sizeof(INPUT))` for speed + atomicity. For very long text apply **chunked paste/typing** (VoiceInk #761 lesson, OBS): chunk sizes 250/500/750/1000, default 250, split on whitespace/newline — "mirrors the behavior Wispr Flow documents for Claude Code." Applies to Windows terminal AI agents too.
@@ -121,9 +121,9 @@ Flags: `KEYEVENTF_EXTENDEDKEY 0x0001`, `KEYEVENTF_KEYUP 0x0002`, `KEYEVENTF_UNIC
 
 **Elevated / admin apps — UIPI (OBS, load-bearing):**
 - **Verbatim (OBS, SendInput remarks):** *"This function is subject to UIPI. Applications are permitted to inject input only into applications that are at an equal or lesser integrity level."* And: *"This function fails when it is blocked by UIPI. Note that neither GetLastError nor the return value will indicate the failure was caused by UIPI blocking."*
-- So a Medium-IL WhimprFlow injecting into a High-IL (elevated) window (elevated cmd, RegEdit, an app "Run as administrator") → SendInput does nothing, silently, with no error signal. `SetForegroundWindow` into it is also blocked; window messages below WM_USER are filtered by the message filter.
-- **Detection:** `GetForegroundWindow` → pid → `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` → `GetTokenInformation(TokenIntegrityLevel)` (compare SID RID: `SECURITY_MANDATORY_HIGH_RID 0x3000` vs our `MEDIUM 0x2000`). If target IL > our IL → decline with toast: "This app is running as administrator; WhimprFlow can't type into it. Run WhimprFlow as administrator to dictate here." (INF)
-- **Options to actually support elevated targets** (INF/known): (1) run WhimprFlow elevated (bad UX, every launch UAC); (2) ship a **uiAccess build** — manifest `<requestedExecutionLevel level="asInvoker" uiAccess="true"/>`, Authenticode-signed, installed under `%ProgramFiles%` (a "secure location") → the process is granted UIPI bypass to drive higher-IL windows and set foreground (this is exactly how screen readers / AT tools work). Cost: code-signing cert + install-location constraint + can't be a per-user install. Recommend offering uiAccess as an optional installer mode.
+- So a Medium-IL TerraFlow injecting into a High-IL (elevated) window (elevated cmd, RegEdit, an app "Run as administrator") → SendInput does nothing, silently, with no error signal. `SetForegroundWindow` into it is also blocked; window messages below WM_USER are filtered by the message filter.
+- **Detection:** `GetForegroundWindow` → pid → `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` → `GetTokenInformation(TokenIntegrityLevel)` (compare SID RID: `SECURITY_MANDATORY_HIGH_RID 0x3000` vs our `MEDIUM 0x2000`). If target IL > our IL → decline with toast: "This app is running as administrator; TerraFlow can't type into it. Run TerraFlow as administrator to dictate here." (INF)
+- **Options to actually support elevated targets** (INF/known): (1) run TerraFlow elevated (bad UX, every launch UAC); (2) ship a **uiAccess build** — manifest `<requestedExecutionLevel level="asInvoker" uiAccess="true"/>`, Authenticode-signed, installed under `%ProgramFiles%` (a "secure location") → the process is granted UIPI bypass to drive higher-IL windows and set foreground (this is exactly how screen readers / AT tools work). Cost: code-signing cert + install-location constraint + can't be a per-user install. Recommend offering uiAccess as an optional installer mode.
 
 **UWP / packaged / sandboxed apps (INF/known):** run in AppContainer. UIA works cross-process (ValuePattern on XAML TextBox works). Clipboard paste works (clipboard is brokered). **Gotcha for app-ID detection:** `GetForegroundWindow` returns the `ApplicationFrameHost.exe` host window (`ApplicationFrameWindow` class), not the real app — the real CoreWindow child has a different PID. Enumerate children to find the child HWND whose PID ≠ ApplicationFrameHost, or read the window's `PKEY_AppUserModel_ID` (see (e)).
 
@@ -134,7 +134,7 @@ Flags: `KEYEVENTF_EXTENDEDKEY 0x0001`, `KEYEVENTF_KEYUP 0x0002`, `KEYEVENTF_UNIC
 **Password fields — detect and DECLINE (OBS):**
 - `UIA_IsPasswordPropertyId (30019)`, VT_BOOL. **Verbatim (OBS):** "indicates whether the automation element contains protected content or a password. When the IsPassword property is TRUE and the element has the keyboard focus, a client application should disable keyboard echoing or keyboard input feedback that may expose the user's protected information. **Attempting to access the Value property of the protected element (edit control) may cause an error to occur.**"
 - Classic Win32 secondary check: `GetWindowLongPtr(hwndFocus, GWL_STYLE) & ES_PASSWORD (0x0020)` on an `Edit`-class control; also `SendMessage(hwnd, EM_GETPASSWORDCHAR)` ≠ 0.
-- WhimprFlow policy: if `IsPassword==TRUE` → **decline both paste and typing**, toast "WhimprFlow won't dictate into password fields." (First-party design; the Windows analog of the unimplemented macOS `IsSecureEventInputEnabled` handling — and Windows gives a cleaner per-element signal than macOS.)
+- TerraFlow policy: if `IsPassword==TRUE` → **decline both paste and typing**, toast "TerraFlow won't dictate into password fields." (First-party design; the Windows analog of the unimplemented macOS `IsSecureEventInputEnabled` handling — and Windows gives a cleaner per-element signal than macOS.)
 
 ---
 
@@ -163,7 +163,7 @@ Flags: `KEYEVENTF_EXTENDEDKEY 0x0001`, `KEYEVENTF_KEYUP 0x0002`, `KEYEVENTF_UNIC
   - **Ctrl+Shift+V** (terminal-formatted paste)
   - **Shift+Insert:** `#[cfg(windows)] let insert_key_code = Key::Other(0x2D);` (legacy/terminal)
   - **Direct Unicode typing:** `enigo.text(text)`
-- Sequence: modifier press → key click → `sleep(100ms)` → modifier release. **No explicit clipboard save/restore in input.rs** — relies on the OS paste mechanism (i.e., Handy leaves the transcript on the clipboard; a gap WhimprFlow should close with save/restore + history-exclusion). (OBS)
+- Sequence: modifier press → key click → `sleep(100ms)` → modifier release. **No explicit clipboard save/restore in input.rs** — relies on the OS paste mechanism (i.e., Handy leaves the transcript on the clipboard; a gap TerraFlow should close with save/restore + history-exclusion). (OBS)
 - Linux path: detects `xdotool` (X11) / `wtype`/`dotool` (Wayland), falls back to enigo. **Handy #1661 (OBS):** Wayland enigo `direct` injection silently dropped every capital letter (Shift-over-XTEST bug) — lesson: **verify casing survives your typing path; keep clipboard-paste as default, per-char typing as fallback.**
 
 **enigo (enigo-rs/enigo, MIT/Apache) — Windows internals (OBS, `src/win/win_impl.rs`):**
@@ -227,7 +227,7 @@ Flags: `KEYEVENTF_EXTENDEDKEY 0x0001`, `KEYEVENTF_KEYUP 0x0002`, `KEYEVENTF_UNIC
 - Windows Terminal bracketed-paste (DECSET 2004) and the multi-line/control-char paste warning dialogs behavior stated INF/known — not re-fetched from a primary WT doc/issue this session.
 - Exact API to retrieve AppUserModelID from a foreground/packaged window (SHGetPropertyStoreForWindow + PKEY_AppUserModel_ID vs GetApplicationUserModelId from a process handle) needs confirmation from appmodel.h / propkey docs during implementation.
 - IUIAutomationTextPattern how-to page (uiauto-supporttextandtextrangepatterns) 404'd; the read-only nature of TextPattern is confirmed indirectly (ValuePattern/TextPattern mutual-exclusion note) but the exact GetSelection/DocumentRange/GetText usage for reading N chars around the caret should be verified against the live UIAutomationClient.h docs.
-- Whether a uiAccess=true signed build (to reach elevated windows) is acceptable for WhimprFlow's distribution model (needs Authenticode cert + %ProgramFiles% install + can't be per-user) is a product/packaging decision.
+- Whether a uiAccess=true signed build (to reach elevated windows) is acceptable for TerraFlow's distribution model (needs Authenticode cert + %ProgramFiles% install + can't be per-user) is a product/packaging decision.
 - enigo's exact current version and whether its text() batches all INPUTs into a single SendInput call or one-per-codeunit (affects speed) — the win_impl.rs excerpt showed a per-unit push into an input_queue but the flush granularity should be confirmed.
 - Real-hardware verification pending: all injection timing values (pre-paste settle, restore delay per heavy app like Outlook/Teams) are community/INF and must be tuned on the real Windows test machine.
 
@@ -251,5 +251,5 @@ Flags: `KEYEVENTF_EXTENDEDKEY 0x0001`, `KEYEVENTF_KEYUP 0x0002`, `KEYEVENTF_UNIC
 - https://batchloaf.wordpress.com/2014/10/02/using-sendinput-to-type-unicode-characters/
 - https://tdalon.blogspot.com/2021/04/ahk-paste-restore-clipboard-pitfall.html
 - https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats (Cloud Clipboard and Clipboard History Formats section)
-- local: /Users/mannbellani/WhimprFlow/docs/research/oss-clones.md (Handy input.rs teardown, VoiceInk #761 chunked paste, #758 RDP, #803 target-resolution)
-- local: /Users/mannbellani/WhimprFlow/docs/research/macos-architecture.md (Mac ladder to mirror)
+- local: /Users/mannbellani/TerraFlow/docs/research/oss-clones.md (Handy input.rs teardown, VoiceInk #761 chunked paste, #758 RDP, #803 target-resolution)
+- local: /Users/mannbellani/TerraFlow/docs/research/macos-architecture.md (Mac ladder to mirror)

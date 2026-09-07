@@ -1,9 +1,9 @@
-//! Bridge from `whimpr_core::diagnostics` to the UI.
+//! Bridge from `terraflow_core::diagnostics` to the UI.
 //!
 //! Turns an [`InjectionFailure`] into a loud, visible signal instead of the
 //! `eprintln!`-only diagnostics the dictation loop used to have: the flow bar
 //! pill switches to its `error` state and lingers long enough to read, every
-//! window gets a `whimpr://error` broadcast, and the message is remembered so
+//! window gets a `terraflow://error` broadcast, and the message is remembered so
 //! the Hub can show it via [`last_error`] even if a window wasn't open (or
 //! wasn't listening) at the moment it happened.
 
@@ -11,18 +11,18 @@ use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
-use whimpr_core::diagnostics::InjectionFailure;
+use terraflow_core::diagnostics::InjectionFailure;
 
 #[cfg(target_os = "macos")]
-const PLATFORM: whimpr_core::diagnostics::Platform = whimpr_core::diagnostics::Platform::MacOs;
+const PLATFORM: terraflow_core::diagnostics::Platform = terraflow_core::diagnostics::Platform::MacOs;
 #[cfg(target_os = "windows")]
-const PLATFORM: whimpr_core::diagnostics::Platform = whimpr_core::diagnostics::Platform::Windows;
+const PLATFORM: terraflow_core::diagnostics::Platform = terraflow_core::diagnostics::Platform::Windows;
 // Diagnostics aren't wired up on other targets (see hotkey::other stubs), but
 // this constant must still exist for the crate to build there.
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-const PLATFORM: whimpr_core::diagnostics::Platform = whimpr_core::diagnostics::Platform::MacOs;
+const PLATFORM: terraflow_core::diagnostics::Platform = terraflow_core::diagnostics::Platform::MacOs;
 
-const OVERLAY_LABEL: &str = "whimpr_bar";
+const OVERLAY_LABEL: &str = "terraflow_bar";
 /// How long the error stays on the pill before it reverts to idle — much
 /// longer than the ~500ms "done" flash, since this is the one state the user
 /// actually needs time to read.
@@ -46,16 +46,16 @@ struct BarPayload {
 #[allow(dead_code)] // used on macOS/Windows; inert-but-present on other targets
 pub fn report(app: &AppHandle, failure: InjectionFailure) {
     let diag = failure.diagnose(PLATFORM);
-    eprintln!("[whimpr] ⚠ {}: {}", diag.headline, diag.detail);
+    eprintln!("[terraflow] ⚠ {}: {}", diag.headline, diag.detail);
     let dto = ErrorDto { headline: diag.headline, detail: diag.detail };
     *LAST_ERROR.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(dto.clone());
-    let _ = app.emit_to(OVERLAY_LABEL, "whimpr://flowbar/state", BarPayload { state: "error" });
-    let _ = app.emit("whimpr://error", dto);
+    let _ = app.emit_to(OVERLAY_LABEL, "terraflow://flowbar/state", BarPayload { state: "error" });
+    let _ = app.emit("terraflow://error", dto);
 
     let app2 = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(ERROR_LINGER_MS));
-        let _ = app2.emit_to(OVERLAY_LABEL, "whimpr://flowbar/state", BarPayload { state: "idle" });
+        let _ = app2.emit_to(OVERLAY_LABEL, "terraflow://flowbar/state", BarPayload { state: "idle" });
     });
 }
 

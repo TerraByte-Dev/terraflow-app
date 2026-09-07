@@ -130,7 +130,7 @@ The default depends on hardware: "On Macs with the Apple fn key, the fn key is t
 - rdev Fn limitation on **Linux**: binding Fn combos errors with `Could not recognize "Unidentified" as a valid key for hotkey` — Fn is only meaningfully bindable on macOS.
 - Modes: **push-to-talk (hold)** and **toggle (press start / press stop)**. CLI: `--toggle-transcription`, `--toggle-post-process`. Requires **Accessibility + Input Monitoring** (and Microphone).
 
-### B6. Recommended implementation for WhimprFlow (macOS 15.7.3, M4 Pro) [INF, grounded in above]
+### B6. Recommended implementation for TerraFlow (macOS 15.7.3, M4 Pro) [INF, grounded in above]
 - Use a **`CGEvent.tapCreate` with `tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap`** monitoring **`.flagsChanged` (for Fn/modifiers) + `.keyDown/.keyUp` (for combos)** — mirrors both VoiceInk and Wispr. `.defaultTap` lets you **suppress** the Fn keystroke so it doesn't also fire the system Globe action (see B7). This requires **Accessibility**; you also need Accessibility for paste-injection and Input Monitoring for the listen side — request both at onboarding.
 - Detect Fn by testing `CGEventGetFlags(event) & maskSecondaryFn` on flagsChanged, and/or keyCode 63.
 - Add a **~40 ms Fn debounce** (VoiceInk value) to drop phantom Fn flag transitions.

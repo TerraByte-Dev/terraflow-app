@@ -1,8 +1,8 @@
 //! Hold-Fn → pill wiring for the demo shell.
 //!
 //! This installs an in-process CoreGraphics event tap that feeds Fn key-down /
-//! key-up into the real [`whimpr_core`] dictation state machine, and turns the
-//! machine's actions into `whimpr://flowbar/state` events the overlay pill
+//! key-up into the real [`terraflow_core`] dictation state machine, and turns the
+//! machine's actions into `terraflow://flowbar/state` events the overlay pill
 //! renders. There is no audio or ASR yet, so a finalized session is simulated as
 //! completing shortly after key release — enough to see the full
 //! recording → transcribing → done → idle loop driven by the actual state machine.
@@ -31,14 +31,14 @@ mod imp {
 
     use serde::Serialize;
     use tauri::{AppHandle, Emitter};
-    use whimpr_core::state::{Action, BarState};
-    use whimpr_core::{
+    use terraflow_core::state::{Action, BarState};
+    use terraflow_core::{
         AsrEngine, CleanupContext, CleanupMode, CleanupProvider, Input, PipelineEvent, StateMachine,
         TriggerToken,
     };
-    use whimpr_ipc::BindingId;
+    use terraflow_ipc::BindingId;
 
-    const OVERLAY_LABEL: &str = "whimpr_bar";
+    const OVERLAY_LABEL: &str = "terraflow_bar";
 
     // --- CoreGraphics / CoreFoundation FFI (listen-only Fn tap) -----------
     type CFMachPortRef = *mut c_void;
@@ -103,14 +103,14 @@ mod imp {
     /// Bundle id of the app that was frontmost at record-start = the paste target.
     /// Cleanup uses it to format for the medium (email vs. text vs. chat).
     static TARGET_APP: OnceLock<Mutex<Option<String>>> = OnceLock::new();
-    static CAPTURE: OnceLock<Mutex<Option<whimpr_audio::CaptureHandle>>> = OnceLock::new();
-    static ASR: OnceLock<Arc<whimpr_asr::WhisperEngine>> = OnceLock::new();
-    static OPENAI: OnceLock<Mutex<Option<whimpr_cleanup::OpenAiProvider>>> = OnceLock::new();
-    static ANTHROPIC: OnceLock<Mutex<Option<whimpr_cleanup::AnthropicProvider>>> = OnceLock::new();
+    static CAPTURE: OnceLock<Mutex<Option<terraflow_audio::CaptureHandle>>> = OnceLock::new();
+    static ASR: OnceLock<Arc<terraflow_asr::WhisperEngine>> = OnceLock::new();
+    static OPENAI: OnceLock<Mutex<Option<terraflow_cleanup::OpenAiProvider>>> = OnceLock::new();
+    static ANTHROPIC: OnceLock<Mutex<Option<terraflow_cleanup::AnthropicProvider>>> = OnceLock::new();
     static LOCAL: OnceLock<Mutex<Option<crate::local_llm::LocalWorker>>> = OnceLock::new();
-    static SETTINGS: OnceLock<Mutex<whimpr_core::Settings>> = OnceLock::new();
-    static DICTIONARY: OnceLock<Mutex<whimpr_core::DictionaryStore>> = OnceLock::new();
-    static STATS: OnceLock<Mutex<whimpr_core::StatsStore>> = OnceLock::new();
+    static SETTINGS: OnceLock<Mutex<terraflow_core::Settings>> = OnceLock::new();
+    static DICTIONARY: OnceLock<Mutex<terraflow_core::DictionaryStore>> = OnceLock::new();
+    static STATS: OnceLock<Mutex<terraflow_core::StatsStore>> = OnceLock::new();
 
     #[derive(Clone, Serialize)]
     struct BarPayload {
@@ -149,7 +149,7 @@ mod imp {
 
     fn support_dir() -> PathBuf {
         let home = std::env::var("HOME").unwrap_or_default();
-        PathBuf::from(home).join("Library/Application Support/WhimprFlow")
+        PathBuf::from(home).join("Library/Application Support/TerraFlow")
     }
     fn settings_path() -> PathBuf {
         support_dir().join("settings.json")
@@ -172,7 +172,7 @@ mod imp {
     /// Log one completed dictation to the stats store (words, speaking time, text,
     /// target app) and persist it. Powers both the Hub stats and the history list.
     pub fn record_dictation(text: &str, duration_secs: f32) {
-        let words = whimpr_core::stats::count_words(text);
+        let words = terraflow_core::stats::count_words(text);
         if words == 0 {
             return;
         }
@@ -187,7 +187,7 @@ mod imp {
     }
 
     /// The most recent dictations for the Hub Home history list.
-    pub fn history(limit: usize) -> Vec<whimpr_core::HistoryItem> {
+    pub fn history(limit: usize) -> Vec<terraflow_core::HistoryItem> {
         STATS
             .get()
             .map(|m| m.lock().unwrap().history(limit))
@@ -206,7 +206,7 @@ mod imp {
                     .map(|e| DictEntryDto {
                         correct: e.correct.clone(),
                         mishears: e.mishears.clone(),
-                        auto: matches!(e.source, whimpr_core::DictSource::Auto),
+                        auto: matches!(e.source, terraflow_core::DictSource::Auto),
                     })
                     .collect()
             })
@@ -217,7 +217,7 @@ mod imp {
     pub fn dictionary_add(correct: String, mishears: Vec<String>) {
         if let Some(m) = DICTIONARY.get() {
             let mut store = m.lock().unwrap();
-            store.add(correct, mishears, whimpr_core::DictSource::Manual);
+            store.add(correct, mishears, terraflow_core::DictSource::Manual);
             let _ = store.save(&dict_path());
         }
     }
@@ -237,19 +237,19 @@ mod imp {
     pub fn dictionary_learn(correct: String, mishears: Vec<String>) {
         if let Some(m) = DICTIONARY.get() {
             let mut store = m.lock().unwrap();
-            store.add(correct, mishears, whimpr_core::DictSource::Auto);
+            store.add(correct, mishears, terraflow_core::DictSource::Auto);
             let _ = store.save(&dict_path());
         }
     }
 
     /// Aggregated stats for the Hub. `tz_offset_minutes` is the UI's
     /// `Date.getTimezoneOffset()` so day math matches the user's local clock.
-    pub fn stats_summary(tz_offset_minutes: i32) -> whimpr_core::StatsSummary {
+    pub fn stats_summary(tz_offset_minutes: i32) -> terraflow_core::StatsSummary {
         STATS
             .get()
             .map(|m| m.lock().unwrap().summary(tz_offset_minutes, unix_now()))
             .unwrap_or_else(|| {
-                whimpr_core::StatsStore::default().summary(tz_offset_minutes, unix_now())
+                terraflow_core::StatsStore::default().summary(tz_offset_minutes, unix_now())
             })
     }
 
@@ -261,7 +261,7 @@ mod imp {
                 return Some(k);
             }
         }
-        keyring::Entry::new("com.whimpr.whimprflow", account)
+        keyring::Entry::new("vip.terrabyte.terraflow", account)
             .ok()
             .and_then(|e| e.get_password().ok())
             .map(|k| k.trim().to_string())
@@ -275,14 +275,14 @@ mod imp {
     }
 
     /// A snapshot of the current settings.
-    pub fn current_settings() -> whimpr_core::Settings {
+    pub fn current_settings() -> terraflow_core::Settings {
         SETTINGS
             .get()
             .map(|m| m.lock().unwrap().clone())
             .unwrap_or_default()
     }
     /// Apply new settings and rebuild the cloud providers (picks up model changes).
-    pub fn update_settings(new: whimpr_core::Settings) {
+    pub fn update_settings(new: terraflow_core::Settings) {
         if let Some(m) = SETTINGS.get() {
             *m.lock().unwrap() = new.clone();
         }
@@ -295,16 +295,16 @@ mod imp {
     pub fn rebuild_providers() {
         let settings = current_settings();
         let openai = read_openai_key().map(|k| {
-            whimpr_cleanup::OpenAiProvider::with_base_url(
+            terraflow_cleanup::OpenAiProvider::with_base_url(
                 k,
                 settings.openai_model.clone(),
                 Some(settings.openai_base_url.clone()),
             )
         });
         let anthropic = read_anthropic_key()
-            .map(|k| whimpr_cleanup::AnthropicProvider::new(k, settings.anthropic_model.clone()));
+            .map(|k| terraflow_cleanup::AnthropicProvider::new(k, settings.anthropic_model.clone()));
         eprintln!(
-            "[whimpr] cleanup providers: openai={}, anthropic={}",
+            "[terraflow] cleanup providers: openai={}, anthropic={}",
             openai.is_some(),
             anthropic.is_some()
         );
@@ -336,16 +336,16 @@ mod imp {
         // mangles the literal cue words. The model sees `raw` (with markers); the gate
         // and any raw fallback use `raw_out` (markers restored to real breaks) so we
         // never paste a "[[NL]]" token or lose an explicit break.
-        let raw_norm = whimpr_core::cleanup::pre_normalize_layout(raw);
+        let raw_norm = terraflow_core::cleanup::pre_normalize_layout(raw);
         let raw = raw_norm.as_str();
-        let raw_out = whimpr_core::cleanup::post_process(&raw_norm);
+        let raw_out = terraflow_core::cleanup::post_process(&raw_norm);
         let vocab = DICTIONARY
             .get()
             .map(|d| d.lock().unwrap().prefilter(raw, 15))
             .unwrap_or_default();
         let app_bundle_id = TARGET_APP.get().and_then(|m| m.lock().unwrap().clone());
         if let Some(app) = app_bundle_id.as_deref() {
-            eprintln!("[whimpr] cleanup target app: {app}");
+            eprintln!("[terraflow] cleanup target app: {app}");
         }
         let ctx = CleanupContext {
             level,
@@ -360,7 +360,7 @@ mod imp {
                     // System prompt + few-shot demonstration turns + the transcript,
                     // so the on-device model actually produces newlines/lists and
                     // resolves self-corrections instead of just being told to.
-                    let messages = whimpr_core::cleanup::build_messages(raw, &ctx);
+                    let messages = terraflow_core::cleanup::build_messages(raw, &ctx);
                     w.cleanup(&messages)
                 })
             })
@@ -384,23 +384,23 @@ mod imp {
                 // Deterministic safety net: convert any leftover spoken layout cue the
                 // model missed into real line breaks, strip stray code fences, cap blank
                 // lines. Guarantees no "new line"/"new paragraph" word reaches the cursor.
-                let cleaned = whimpr_core::cleanup::post_process(&cleaned);
-                if whimpr_core::cleanup::evaluate_gates(&raw_out, &cleaned, level).passed() {
+                let cleaned = terraflow_core::cleanup::post_process(&cleaned);
+                if terraflow_core::cleanup::evaluate_gates(&raw_out, &cleaned, level).passed() {
                     cleaned
                 } else {
-                    eprintln!("[whimpr] cleanup gate rejected the edit — pasting raw");
+                    eprintln!("[terraflow] cleanup gate rejected the edit — pasting raw");
                     raw_out
                 }
             }
             Some(Err(e)) => {
-                eprintln!("[whimpr] cleanup failed ({e}) — pasting raw");
+                eprintln!("[terraflow] cleanup failed ({e}) — pasting raw");
                 raw_out
             }
             None => {
                 if matches!(settings.cleanup_mode, CleanupMode::Local) {
-                    eprintln!("[whimpr] local cleanup model not wired yet — pasting raw");
+                    eprintln!("[terraflow] local cleanup model not wired yet — pasting raw");
                 } else {
-                    eprintln!("[whimpr] cleanup provider has no API key — pasting raw");
+                    eprintln!("[terraflow] cleanup provider has no API key — pasting raw");
                 }
                 raw_out
             }
@@ -424,8 +424,8 @@ mod imp {
     }
 
     fn emit_bar(app: &AppHandle, state: &'static str) {
-        eprintln!("[whimpr] pill -> {state}");
-        let _ = app.emit_to(OVERLAY_LABEL, "whimpr://flowbar/state", BarPayload { state });
+        eprintln!("[terraflow] pill -> {state}");
+        let _ = app.emit_to(OVERLAY_LABEL, "terraflow://flowbar/state", BarPayload { state });
     }
 
     /// Feed one input into the shared state machine and enact its actions.
@@ -461,17 +461,17 @@ mod imp {
                 let app_thread = app.clone();
                 std::thread::spawn(move || {
                     let app_cb = app_thread.clone();
-                    match whimpr_audio::start(move |bars| {
+                    match terraflow_audio::start(move |bars| {
                         let _ = app_cb.emit_to(
                             OVERLAY_LABEL,
-                            "whimpr://audio/waveform",
+                            "terraflow://audio/waveform",
                             WavePayload { bars: bars.to_vec() },
                         );
                     }) {
                         Ok(handle) => {
                             *CAPTURE.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(handle);
                         }
-                        Err(e) => eprintln!("[whimpr] mic capture failed to start: {e}"),
+                        Err(e) => eprintln!("[terraflow] mic capture failed to start: {e}"),
                     }
                 });
             }
@@ -484,13 +484,13 @@ mod imp {
                     let finish =
                         || handle_input(Input::Pipeline(PipelineEvent::Committed { session }));
                     let Some(res) = handle.and_then(|h| h.stop()) else {
-                        eprintln!("[whimpr] no audio captured");
+                        eprintln!("[terraflow] no audio captured");
                         finish();
                         return;
                     };
                     let peak = res.samples.iter().fold(0f32, |m, &s| m.max(s.abs()));
                     eprintln!(
-                        "[whimpr] captured {} samples @ {} Hz (~{:.2}s), peak {:.4}",
+                        "[terraflow] captured {} samples @ {} Hz (~{:.2}s), peak {:.4}",
                         res.samples.len(),
                         res.sample_rate,
                         res.duration_secs(),
@@ -503,49 +503,49 @@ mod imp {
                     let was_real_attempt = res.duration_secs() >= 0.6;
                     if peak < 0.005 {
                         eprintln!(
-                            "[whimpr] ⚠ audio is silent — the mic isn't being captured. Grant \
+                            "[terraflow] ⚠ audio is silent — the mic isn't being captured. Grant \
                              Microphone access to your terminal (System Settings → Privacy & \
                              Security → Microphone), then fully quit + reopen it and rerun."
                         );
                         if was_real_attempt {
                             crate::diag::report(
                                 &app2,
-                                whimpr_core::InjectionFailure::NoAudioCaptured,
+                                terraflow_core::InjectionFailure::NoAudioCaptured,
                             );
                         }
                         finish();
                         return;
                     }
                     let Some(asr) = ASR.get().cloned() else {
-                        eprintln!("[whimpr] ASR not ready (model still loading or missing)");
+                        eprintln!("[terraflow] ASR not ready (model still loading or missing)");
                         if was_real_attempt && ASR_MODEL_MISSING.load(Ordering::SeqCst) {
-                            crate::diag::report(&app2, whimpr_core::InjectionFailure::AsrUnavailable);
+                            crate::diag::report(&app2, terraflow_core::InjectionFailure::AsrUnavailable);
                         }
                         finish();
                         return;
                     };
-                    let pcm = whimpr_audio::resample_to_16k(&res.samples, res.sample_rate);
+                    let pcm = terraflow_audio::resample_to_16k(&res.samples, res.sample_rate);
                     match asr.transcribe(&pcm) {
                         Ok(t) => {
                             let raw = t.text;
-                            eprintln!("[whimpr] TRANSCRIPT: \"{}\"", raw);
+                            eprintln!("[terraflow] TRANSCRIPT: \"{}\"", raw);
                             // Clean the transcript (cloud LLM if configured), then paste.
                             let text = clean_transcript(&raw);
                             if text != raw {
-                                eprintln!("[whimpr] CLEANED:   \"{}\"", text);
+                                eprintln!("[terraflow] CLEANED:   \"{}\"", text);
                             }
                             if !text.is_empty() {
                                 if let Err(e) = crate::paste::paste_text(&text) {
-                                    eprintln!("[whimpr] paste failed: {e}");
+                                    eprintln!("[terraflow] paste failed: {e}");
                                     // Distinguish the two real causes: Accessibility was
                                     // never (or no longer) granted, vs. everything else
                                     // (clipboard contention, etc.) — `is_trusted()` is the
                                     // authoritative check, cheaper and more precise than
                                     // matching on the error string.
                                     let failure = if !crate::paste::is_trusted() {
-                                        whimpr_core::InjectionFailure::AccessibilityNotGranted
+                                        terraflow_core::InjectionFailure::AccessibilityNotGranted
                                     } else {
-                                        whimpr_core::InjectionFailure::ClipboardUnavailable
+                                        terraflow_core::InjectionFailure::ClipboardUnavailable
                                     };
                                     crate::diag::report(&app2, failure);
                                 } else {
@@ -556,18 +556,18 @@ mod imp {
                                 // Watch the field for a post-paste correction to learn (✨).
                                 crate::autolearn::watch_correction(&text);
                             } else if was_real_attempt {
-                                crate::diag::report(&app2, whimpr_core::InjectionFailure::EmptyTranscript);
+                                crate::diag::report(&app2, terraflow_core::InjectionFailure::EmptyTranscript);
                             }
                             let _ = app2.emit_to(
                                 OVERLAY_LABEL,
-                                "whimpr://transcript",
+                                "terraflow://transcript",
                                 TranscriptPayload { text },
                             );
                         }
                         Err(e) => {
-                            eprintln!("[whimpr] ASR error: {e}");
+                            eprintln!("[terraflow] ASR error: {e}");
                             if was_real_attempt {
-                                crate::diag::report(&app2, whimpr_core::InjectionFailure::AsrUnavailable);
+                                crate::diag::report(&app2, terraflow_core::InjectionFailure::AsrUnavailable);
                             }
                         }
                     }
@@ -610,7 +610,7 @@ mod imp {
                 let was_down = FN_IS_DOWN.swap(down, Ordering::SeqCst);
                 let at_ms = now_ms();
                 if down && !was_down {
-                    eprintln!("[whimpr] Fn DOWN");
+                    eprintln!("[terraflow] Fn DOWN");
                     // Snapshot the paste target now, while the user's app is focused.
                     let target = crate::appctx::frontmost_bundle_id();
                     *TARGET_APP.get_or_init(|| Mutex::new(None)).lock().unwrap() = target;
@@ -619,7 +619,7 @@ mod imp {
                         at_ms,
                     }));
                 } else if !down && was_down {
-                    eprintln!("[whimpr] Fn UP");
+                    eprintln!("[terraflow] Fn UP");
                     handle_input(Input::Trigger(TriggerToken::Up {
                         binding: BindingId::PushToTalk,
                         at_ms,
@@ -665,32 +665,32 @@ mod imp {
         std::thread::spawn(|| {
             let path = model_path();
             if !path.exists() {
-                eprintln!("[whimpr] ASR model not found at {}", path.display());
+                eprintln!("[terraflow] ASR model not found at {}", path.display());
                 ASR_MODEL_MISSING.store(true, Ordering::SeqCst);
                 return;
             }
-            match whimpr_asr::WhisperEngine::load(&path) {
+            match terraflow_asr::WhisperEngine::load(&path) {
                 Ok(engine) => {
                     let _ = ASR.set(Arc::new(engine));
-                    eprintln!("[whimpr] ASR model loaded — ready to transcribe");
+                    eprintln!("[terraflow] ASR model loaded — ready to transcribe");
                 }
                 Err(e) => {
-                    eprintln!("[whimpr] ASR model load failed: {e}");
+                    eprintln!("[terraflow] ASR model load failed: {e}");
                     ASR_MODEL_MISSING.store(true, Ordering::SeqCst);
                 }
             }
         });
 
         // Load settings + dictionary, and build cloud providers from stored keys.
-        let settings = whimpr_core::Settings::load(&settings_path());
-        let dict = whimpr_core::DictionaryStore::load(&dict_path());
+        let settings = terraflow_core::Settings::load(&settings_path());
+        let dict = terraflow_core::DictionaryStore::load(&dict_path());
         eprintln!(
-            "[whimpr] cleanup mode: {:?}, level: {:?}",
+            "[terraflow] cleanup mode: {:?}, level: {:?}",
             settings.cleanup_mode, settings.cleanup_level
         );
         let _ = SETTINGS.set(Mutex::new(settings));
         let _ = DICTIONARY.set(Mutex::new(dict));
-        let _ = STATS.set(Mutex::new(whimpr_core::StatsStore::load(&stats_path())));
+        let _ = STATS.set(Mutex::new(terraflow_core::StatsStore::load(&stats_path())));
         rebuild_providers();
 
         // Start the local cleanup worker in the background (model load takes a few
@@ -704,18 +704,18 @@ mod imp {
         // lets us post the Cmd+V paste into other apps. Without it, a keyboard tap is
         // silently limited to frontmost-only — the exact bug. Prompt for it up front.
         if crate::paste::is_trusted() {
-            eprintln!("[whimpr] Accessibility granted — Fn works in every app, paste enabled");
+            eprintln!("[terraflow] Accessibility granted — Fn works in every app, paste enabled");
         } else {
             eprintln!(
-                "[whimpr] ⚠ Accessibility NOT granted — Fn only works while WhimprFlow is \
-                 frontmost and paste is disabled. Prompting; grant WhimprFlow under System \
+                "[terraflow] ⚠ Accessibility NOT granted — Fn only works while TerraFlow is \
+                 frontmost and paste is disabled. Prompting; grant TerraFlow under System \
                  Settings → Privacy & Security → Accessibility (no relaunch needed)."
             );
             crate::paste::prompt_accessibility();
         }
         // Input Monitoring is NOT the gate for a CGEventTap — kept only as diagnostics.
         eprintln!(
-            "[whimpr] (info) Input Monitoring: {}",
+            "[terraflow] (info) Input Monitoring: {}",
             crate::paste::input_monitoring_granted()
         );
 
@@ -735,7 +735,7 @@ mod imp {
             while !crate::paste::is_trusted() {
                 std::thread::sleep(Duration::from_millis(500));
             }
-            eprintln!("[whimpr] Accessibility present — creating global Fn tap");
+            eprintln!("[terraflow] Accessibility present — creating global Fn tap");
             // Bug fix: this used to try CGEventTapCreate exactly once and, if it
             // came back null despite Accessibility being granted (the real-world
             // stale-TCC-entry case this app's own comments already knew about),
@@ -762,21 +762,21 @@ mod imp {
                     break port;
                 }
                 eprintln!(
-                    "[whimpr] Fn tap null despite Accessibility — likely a stale TCC entry from \
-                     an earlier build. Run: tccutil reset Accessibility com.whimpr.whimprflow, \
-                     or toggle WhimprFlow off/on under System Settings → Privacy & Security → \
+                    "[terraflow] Fn tap null despite Accessibility — likely a stale TCC entry from \
+                     an earlier build. Run: tccutil reset Accessibility vip.terrabyte.terraflow, \
+                     or toggle TerraFlow off/on under System Settings → Privacy & Security → \
                      Accessibility. Retrying…"
                 );
                 if !reported {
                     if let Some(app) = APP.get() {
-                        crate::diag::report(app, whimpr_core::InjectionFailure::HotkeyTapFailed);
+                        crate::diag::report(app, terraflow_core::InjectionFailure::HotkeyTapFailed);
                     }
                     reported = true;
                 }
                 std::thread::sleep(Duration::from_secs(5));
             };
             if reported {
-                eprintln!("[whimpr] Fn tap recovered — the key is live now.");
+                eprintln!("[terraflow] Fn tap recovered — the key is live now.");
                 crate::diag::clear_last_error();
             }
             TAP_PORT.store(port, Ordering::SeqCst);
@@ -809,15 +809,15 @@ pub use crate::win::{
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod other {
     pub fn install(_app: tauri::AppHandle) {}
-    pub fn current_settings() -> whimpr_core::Settings {
-        whimpr_core::Settings::default()
+    pub fn current_settings() -> terraflow_core::Settings {
+        terraflow_core::Settings::default()
     }
-    pub fn update_settings(_new: whimpr_core::Settings) {}
+    pub fn update_settings(_new: terraflow_core::Settings) {}
     pub fn rebuild_providers() {}
-    pub fn stats_summary(tz_offset_minutes: i32) -> whimpr_core::StatsSummary {
-        whimpr_core::StatsStore::default().summary(tz_offset_minutes, 0)
+    pub fn stats_summary(tz_offset_minutes: i32) -> terraflow_core::StatsSummary {
+        terraflow_core::StatsStore::default().summary(tz_offset_minutes, 0)
     }
-    pub fn history(_limit: usize) -> Vec<whimpr_core::HistoryItem> {
+    pub fn history(_limit: usize) -> Vec<terraflow_core::HistoryItem> {
         Vec::new()
     }
     pub fn dictionary_entries() -> Vec<super::DictEntryDto> {

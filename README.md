@@ -1,4 +1,4 @@
-# WhimprFlow
+# TerraFlow
 
 A **local-first, cross-platform voice dictation app** — hold a key, speak, and clean text lands wherever your cursor is. Speech is transcribed on-device with Whisper and cleaned up (filler removal, self-corrections, punctuation, lists/newlines) by a local LLM, with an optional cloud path. It re-creates the workflow of a Wispr-Flow-style dictation tool from scratch, with its own name, palette, and code.
 
@@ -28,15 +28,15 @@ Both platforms are build-from-source only for now — there's no signed installe
 
 ## Architecture
 
-Tauri v2 (Rust core + React/TypeScript webviews). Platform-agnostic logic lives in `crates/whimpr-core` (state machine, cleanup prompts/gates, dictionary, stats). ASR, audio, and the LLM worker are separate crates. The Tauri app in `src-tauri/` hosts the UI and wires the native hotkey/injection per platform (`hotkey.rs` on macOS, `win.rs` on Windows).
+Tauri v2 (Rust core + React/TypeScript webviews). Platform-agnostic logic lives in `crates/terraflow-core` (state machine, cleanup prompts/gates, dictionary, stats). ASR, audio, and the LLM worker are separate crates. The Tauri app in `src-tauri/` hosts the UI and wires the native hotkey/injection per platform (`hotkey.rs` on macOS, `win.rs` on Windows).
 
 ```
 crates/
-  whimpr-core/       state machine, cleanup (prompts/gates/levels), dictionary, stats
-  whimpr-asr/        Whisper ASR
-  whimpr-audio/      mic capture + resampling
-  whimpr-cleanup/    OpenAI / Anthropic cloud providers
-  whimpr-llm-worker/ local llama.cpp cleanup worker (separate process)
+  terraflow-core/       state machine, cleanup (prompts/gates/levels), dictionary, stats
+  terraflow-asr/        Whisper ASR
+  terraflow-audio/      mic capture + resampling
+  terraflow-cleanup/    OpenAI / Anthropic cloud providers
+  terraflow-llm-worker/ local llama.cpp cleanup worker (separate process)
 src-tauri/           Tauri shell: hotkey/paste/autolearn (macOS), win.rs (Windows)
 ui/                  React Hub + overlay pill
 docs/                spec, architecture notes, research
@@ -85,7 +85,7 @@ ui\node_modules\.bin\tauri.CMD dev
 ui\node_modules\.bin\tauri.CMD build
 ```
 
-Place models under `%APPDATA%\WhimprFlow\models\` — see
+Place models under `%APPDATA%\TerraFlow\models\` — see
 **[docs/MODELS.md](docs/MODELS.md)** for the exact file + download link
 (short version: `ggml-base.en.bin` is required, a Qwen GGUF for local/offline
 cleanup is optional). No local LLM model?
@@ -99,17 +99,17 @@ Windows analogue of Wispr Flow's own `Ctrl+Win` default; a configurable hotkey i
 planned but not wired up yet.
 
 The Windows GPU backend for Whisper/llama.cpp is CPU-only for now (the macOS build
-uses Metal); CUDA/Vulkan feature flags can be added in `crates/whimpr-asr/Cargo.toml`
-and `crates/whimpr-llm-worker/Cargo.toml` for anyone wanting to pick that up.
+uses Metal); CUDA/Vulkan feature flags can be added in `crates/terraflow-asr/Cargo.toml`
+and `crates/terraflow-llm-worker/Cargo.toml` for anyone wanting to pick that up.
 
 ## Troubleshooting: "I hold the key, speak, and nothing gets typed"
 
-WhimprFlow now surfaces the exact reason on the pill and in the Hub instead of
+TerraFlow now surfaces the exact reason on the pill and in the Hub instead of
 failing silently (previously this only ever logged to a terminal, which is
 why it looked like nothing was happening at all). If you still hit this:
 
 - **macOS — Accessibility.** This is the #1 cause. Open **System Settings →
-  Privacy & Security → Accessibility** and confirm WhimprFlow is toggled ON.
+  Privacy & Security → Accessibility** and confirm TerraFlow is toggled ON.
   The Hub's onboarding screen blocks you here on first launch; if you granted
   it once and it still doesn't work, especially after **rebuilding** the app,
   see the next point.
@@ -117,22 +117,22 @@ why it looked like nothing was happening at all). If you still hit this:
   `tauri build` produces a differently-signed binary, and macOS can leave a
   stale Accessibility entry for the old signature that *looks* granted but
   isn't. Fix: in System Settings → Privacy & Security → Accessibility, remove
-  WhimprFlow with the **−** button and re-add it (or toggle it off/on), then
-  relaunch. WhimprFlow's pill and Hub will now show "Fn key isn't wired up"
+  TerraFlow with the **−** button and re-add it (or toggle it off/on), then
+  relaunch. TerraFlow's pill and Hub will now show "Fn key isn't wired up"
   when this happens instead of just doing nothing.
 - **Windows — Right Ctrl does nothing.** Another app may be holding a
   conflicting global keyboard hook (some anti-cheat/security tools do this);
-  close it and relaunch WhimprFlow.
+  close it and relaunch TerraFlow.
 - **No speech model.** See [docs/MODELS.md](docs/MODELS.md) — dictation needs
   a Whisper `ggml-*.bin` file placed by hand; the app doesn't download one for
   you.
 - Still stuck? Run the app from a terminal (`./dev.sh` on macOS, or the built
   `.exe` from PowerShell on Windows) and hold the key once — every failure
-  path also logs a `[whimpr]`-prefixed line explaining what happened.
+  path also logs a `[terraflow]`-prefixed line explaining what happened.
 
 ## Notes & disclaimers
 
-- **Not affiliated with, endorsed by, or connected to Wispr Flow or any other product.** WhimprFlow is an independent, from-scratch reimplementation of the dictation workflow, with its own name, branding, colors, strings, and code. No third-party code or assets are included.
+- **Not affiliated with, endorsed by, or connected to Wispr Flow or any other product.** TerraFlow is an independent, from-scratch reimplementation of the dictation workflow, with its own name, branding, colors, strings, and code. No third-party code or assets are included.
 - **Proof of concept.** Rushed, under-tested, and missing plenty (auto-learn is macOS-only and conservative, no installer/notarization/signing pipeline on either OS, error handling is thin). Contributions and fixes welcome.
 - **Privacy.** ASR and default cleanup run on-device. Cloud cleanup is opt-in and only sends the transcript (not audio) to the provider you choose. API keys never touch disk in plaintext.
 

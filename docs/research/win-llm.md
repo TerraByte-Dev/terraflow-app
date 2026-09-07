@@ -1,6 +1,6 @@
 # v2-7946dcc6f29881d7ce1d31f024a344d30abfb
 
-## TRACK: Local Cleanup-LLM on Windows Hardware Variance (WhimprFlow)
+## TRACK: Local Cleanup-LLM on Windows Hardware Variance (TerraFlow)
 
 ### 0. Framing — the workload and why Windows breaks the Mac assumption
 - **Cleanup workload profile** (from cleanup-llm research): deletion-style edit — strip fillers (um/uh), restore punctuation/casing, light reformat, apply user dictionary. ~50-word (~67-token) input → ~67-token output. It is an **instruction-following + editing** task; IFEval matters, MMLU/MATH do not. Mac spec: **Qwen3-4B-Instruct-2507 Q4_K_M** (~2.4–2.6 GB), llama.cpp embedded in-process, resident, prefill-on-hotkey-down, streaming, ~300–500 ms perceived. INFERRED-carryover.
@@ -55,7 +55,7 @@ All pp512 (prompt-processing t/s) / tg128 (generation t/s), Llama-2-7B Q4_0, fro
 - **Prebuilt release artifacts are split per backend** (OBSERVED, releases page, build b10064): `llama-bXXXX-bin-win-cpu-x64.zip`, `-cpu-arm64.zip`, `-vulkan-x64.zip`, `-cuda-12.4-x64.zip`, `-cuda-13.3-x64.zip`, `-hip-radeon-x64.zip`, `-sycl-x64.zip`, `-openvino-2026.x-x64.zip`, `-opencl-adreno-arm64.zip`. **CUDA runtime is a separate ~373 MB** `cudart-llama-bin-win-cuda-12.4-x64.zip` per CUDA version.
 - **Runtime backend selection is a first-class feature:** build with **`-DGGML_BACKEND_DL=ON`** → each backend compiles to its own DLL (`ggml-vulkan.dll`, `ggml-cuda.dll`, `ggml-cpu-*.dll`) loaded at runtime; `--list-devices` / `--device` (or the C API auto-load) pick at runtime. You can build **multiple backends into one install** (`-DGGML_CUDA=ON -DGGML_VULKAN=ON`). OBSERVED (docs/build.md).
 - **`-DGGML_CPU_ALL_VARIANTS=ON`** produces multiple CPU micro-arch DLLs (sse4.2 / avx / avx2 / avx512 …) and loads the best for the detected CPU at runtime — **this is how you ship ONE binary that runs on AVX2 and non-AVX2 machines** without crashing on illegal-instruction. (Not spelled out in build.md but is the ggml CI/release mechanism; INFERRED from artifact structure + GGML_BACKEND_DL.) Pair with `-DGGML_NATIVE=OFF` so you don't hard-bake the build-machine's ISA.
-- **Recommended WhimprFlow distribution (INFERRED):**
+- **Recommended TerraFlow distribution (INFERRED):**
   1. **Bundle by default: `ggml-cpu` (all-variants) + `ggml-vulkan.dll`.** Vulkan is the single MVP GPU backend — one DLL covers Intel Iris/Arc + AMD Radeon + NVIDIA, needs only the GPU vendor's normal Windows driver (Vulkan ICD is present on essentially all Win10/11 with GPU drivers), **no vendor SDK at runtime, no 370 MB cudart.** Perf is ~74–90 % of native (OBSERVED cross-vendor).
   2. **Optionally download `ggml-cuda.dll` + `cudart` (~370 MB) on demand** only for detected NVIDIA users who want the extra 10–26 %. Don't ship it to everyone.
   3. Skip SYCL/HIP/OpenVINO in v1 (heavy vendor runtimes, marginal audience) — Vulkan already covers their hardware.
@@ -125,7 +125,7 @@ INFERRED (standard Win32/DXGI/CPUID), for the auto-tier selector:
 ### 8. Model download UX on Windows
 INFERRED (mirrors Ollama/LM Studio/Foundry Local patterns):
 - **Ship the installer WITHOUT weights** (installer ≈ app + CPU/Vulkan DLLs, tens of MB). Download the cleanup model on first local-mode use.
-- **Default model dir: `%LOCALAPPDATA%\WhimprFlow\models`** (per-user, no admin, not roamed, survives app updates). `%PROGRAMDATA%` only if sharing across users (needs installer elevation). Let users relocate (large files, small SSDs) — store the path in settings.
+- **Default model dir: `%LOCALAPPDATA%\TerraFlow\models`** (per-user, no admin, not roamed, survives app updates). `%PROGRAMDATA%` only if sharing across users (needs installer elevation). Let users relocate (large files, small SSDs) — store the path in settings.
 - **Pick the download by detected tier**, so weak machines pull the **1B (~0.7 GB)** or **1.7B (~1.1 GB)**, not the **4B (~2.4 GB)** — saves bandwidth and never installs a model the machine can't run.
 - **Resumable (HTTP range) + SHA256 verify + progress UI + metered-connection warning + size cap** (default auto-download cap; require explicit consent above it). This is exactly the pattern Foundry Local uses (multi-GB, background, progress, removable) and Phi Silica's `EnsureReadyAsync` consent dialog. OBSERVED-analog.
 - Until the model is present: default to **Claude mode (if API key set)** or a "download to enable local" prompt — Claude is the zero-download fallback.

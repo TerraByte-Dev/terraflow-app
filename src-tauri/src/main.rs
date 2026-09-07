@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    whimpr_tauri_lib::run();
+    terraflow_tauri_lib::run();
 }

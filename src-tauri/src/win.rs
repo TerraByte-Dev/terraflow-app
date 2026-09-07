@@ -1,4 +1,4 @@
-//! Windows platform layer for WhimprFlow: a low-level keyboard hook for
+//! Windows platform layer for TerraFlow: a low-level keyboard hook for
 //! push-to-talk, clipboard+SendInput text injection, and foreground-app detection,
 //! plus the same dictation pipeline (audio → Whisper ASR → cleanup LLM → paste) and
 //! the Hub-facing settings/stats/dictionary functions the Tauri commands call.
@@ -32,9 +32,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     HHOOK, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
-use whimpr_core::{AsrEngine, CleanupContext, CleanupMode, CleanupProvider, StatsSummary};
+use terraflow_core::{AsrEngine, CleanupContext, CleanupMode, CleanupProvider, StatsSummary};
 
-const OVERLAY_LABEL: &str = "whimpr_bar";
+const OVERLAY_LABEL: &str = "terraflow_bar";
 /// Push-to-talk key. Right Ctrl by default (Ctrl+Win chords land in a later pass).
 const PTT_VK: u16 = VK_RCONTROL.0;
 
@@ -44,21 +44,21 @@ static RECORDING: AtomicBool = AtomicBool::new(false);
 /// Set once at startup if no Whisper model file exists on disk at all —
 /// distinct from "still loading". Mirrors the macOS flag in `hotkey.rs`.
 static ASR_MODEL_MISSING: AtomicBool = AtomicBool::new(false);
-static CAPTURE: OnceLock<Mutex<Option<whimpr_audio::CaptureHandle>>> = OnceLock::new();
-static ASR: OnceLock<Arc<whimpr_asr::WhisperEngine>> = OnceLock::new();
+static CAPTURE: OnceLock<Mutex<Option<terraflow_audio::CaptureHandle>>> = OnceLock::new();
+static ASR: OnceLock<Arc<terraflow_asr::WhisperEngine>> = OnceLock::new();
 static LOCAL: OnceLock<Mutex<Option<crate::local_llm::LocalWorker>>> = OnceLock::new();
-static OPENAI: OnceLock<Mutex<Option<whimpr_cleanup::OpenAiProvider>>> = OnceLock::new();
+static OPENAI: OnceLock<Mutex<Option<terraflow_cleanup::OpenAiProvider>>> = OnceLock::new();
 /// Ollama speaks the OpenAI wire format, so it reuses OpenAiProvider — it is a
 /// separate slot only so switching engines doesn't require rebuilding both.
-static OLLAMA: OnceLock<Mutex<Option<whimpr_cleanup::OpenAiProvider>>> = OnceLock::new();
-static SETTINGS: OnceLock<Mutex<whimpr_core::Settings>> = OnceLock::new();
-static DICTIONARY: OnceLock<Mutex<whimpr_core::DictionaryStore>> = OnceLock::new();
-static STATS: OnceLock<Mutex<whimpr_core::StatsStore>> = OnceLock::new();
+static OLLAMA: OnceLock<Mutex<Option<terraflow_cleanup::OpenAiProvider>>> = OnceLock::new();
+static SETTINGS: OnceLock<Mutex<terraflow_core::Settings>> = OnceLock::new();
+static DICTIONARY: OnceLock<Mutex<terraflow_core::DictionaryStore>> = OnceLock::new();
+static STATS: OnceLock<Mutex<terraflow_core::StatsStore>> = OnceLock::new();
 
 fn support_dir() -> std::path::PathBuf {
-    // %APPDATA%\WhimprFlow
+    // %APPDATA%\TerraFlow
     let base = std::env::var("APPDATA").unwrap_or_default();
-    std::path::PathBuf::from(base).join("WhimprFlow")
+    std::path::PathBuf::from(base).join("TerraFlow")
 }
 fn settings_path() -> std::path::PathBuf {
     support_dir().join("settings.json")
@@ -97,7 +97,7 @@ fn emit_bar(state: &'static str) {
         struct P {
             state: &'static str,
         }
-        let _ = app.emit_to(OVERLAY_LABEL, "whimpr://flowbar/state", P { state });
+        let _ = app.emit_to(OVERLAY_LABEL, "terraflow://flowbar/state", P { state });
     }
 }
 
@@ -165,7 +165,7 @@ pub fn paste_text(text: &str) -> anyhow::Result<()> {
 
 // ── Cleanup (shared, cross-platform building blocks) ────────────────────────────
 
-fn current_settings_inner() -> whimpr_core::Settings {
+fn current_settings_inner() -> terraflow_core::Settings {
     SETTINGS
         .get()
         .map(|m| m.lock().unwrap().clone())
@@ -178,8 +178,8 @@ fn clean_transcript(raw: &str) -> String {
     if matches!(settings.cleanup_mode, CleanupMode::Raw) || level.bypasses_llm() {
         return raw.to_string();
     }
-    let raw_norm = whimpr_core::cleanup::pre_normalize_layout(raw);
-    let raw_out = whimpr_core::cleanup::post_process(&raw_norm);
+    let raw_norm = terraflow_core::cleanup::pre_normalize_layout(raw);
+    let raw_out = terraflow_core::cleanup::post_process(&raw_norm);
     let vocab = DICTIONARY
         .get()
         .map(|d| d.lock().unwrap().prefilter(&raw_norm, 15))
@@ -193,7 +193,7 @@ fn clean_transcript(raw: &str) -> String {
     let run_local = || -> Option<anyhow::Result<String>> {
         LOCAL.get().and_then(|m| {
             m.lock().unwrap().as_mut().map(|w| {
-                let messages = whimpr_core::cleanup::build_messages(&raw_norm, &ctx);
+                let messages = terraflow_core::cleanup::build_messages(&raw_norm, &ctx);
                 w.cleanup(&messages)
             })
         })
@@ -212,8 +212,8 @@ fn clean_transcript(raw: &str) -> String {
     };
     match result {
         Some(Ok(cleaned)) => {
-            let cleaned = whimpr_core::cleanup::post_process(&cleaned);
-            if whimpr_core::cleanup::evaluate_gates(&raw_out, &cleaned, level).passed() {
+            let cleaned = terraflow_core::cleanup::post_process(&cleaned);
+            if terraflow_core::cleanup::evaluate_gates(&raw_out, &cleaned, level).passed() {
                 cleaned
             } else {
                 raw_out
@@ -224,7 +224,7 @@ fn clean_transcript(raw: &str) -> String {
 }
 
 fn record_dictation(text: &str, duration_secs: f32, app: Option<String>) {
-    let words = whimpr_core::stats::count_words(text);
+    let words = terraflow_core::stats::count_words(text);
     if words == 0 {
         return;
     }
@@ -245,11 +245,11 @@ fn on_ptt_down() {
     }
     let _ = now_ms();
     emit_bar("recording");
-    std::thread::spawn(|| match whimpr_audio::start(|_: &[f32]| {}) {
+    std::thread::spawn(|| match terraflow_audio::start(|_: &[f32]| {}) {
         Ok(handle) => {
             *CAPTURE.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(handle);
         }
-        Err(e) => eprintln!("[whimpr:win] mic capture failed: {e}"),
+        Err(e) => eprintln!("[terraflow:win] mic capture failed: {e}"),
     });
 }
 
@@ -268,38 +268,38 @@ fn on_ptt_up() {
         // (no eprintln, no UI signal, nothing) — indistinguishable from
         // "held the key, spoke, nothing happened".
         let Some(res) = handle.and_then(|h| h.stop()) else {
-            eprintln!("[whimpr:win] no audio captured");
+            eprintln!("[terraflow:win] no audio captured");
             return;
         };
         let was_real_attempt = res.duration_secs() >= 0.6;
         let peak = res.samples.iter().fold(0f32, |m, &s| m.max(s.abs()));
         if peak < 0.005 {
-            eprintln!("[whimpr:win] ⚠ audio is silent — the mic isn't being captured");
+            eprintln!("[terraflow:win] ⚠ audio is silent — the mic isn't being captured");
             if was_real_attempt {
                 if let Some(app) = APP.get() {
-                    crate::diag::report(app, whimpr_core::InjectionFailure::NoAudioCaptured);
+                    crate::diag::report(app, terraflow_core::InjectionFailure::NoAudioCaptured);
                 }
             }
             return;
         }
         let Some(asr) = ASR.get().cloned() else {
-            eprintln!("[whimpr:win] ASR not ready (model still loading or missing)");
+            eprintln!("[terraflow:win] ASR not ready (model still loading or missing)");
             if was_real_attempt && ASR_MODEL_MISSING.load(Ordering::SeqCst) {
                 if let Some(app) = APP.get() {
-                    crate::diag::report(app, whimpr_core::InjectionFailure::AsrUnavailable);
+                    crate::diag::report(app, terraflow_core::InjectionFailure::AsrUnavailable);
                 }
             }
             return;
         };
-        let pcm = whimpr_audio::resample_to_16k(&res.samples, res.sample_rate);
+        let pcm = terraflow_audio::resample_to_16k(&res.samples, res.sample_rate);
         match asr.transcribe(&pcm) {
             Ok(t) => {
                 let text = clean_transcript(&t.text);
                 if !text.is_empty() {
                     if let Err(e) = paste_text(&text) {
-                        eprintln!("[whimpr:win] paste failed: {e}");
+                        eprintln!("[terraflow:win] paste failed: {e}");
                         if let Some(app) = APP.get() {
-                            crate::diag::report(app, whimpr_core::InjectionFailure::ClipboardUnavailable);
+                            crate::diag::report(app, terraflow_core::InjectionFailure::ClipboardUnavailable);
                         }
                     } else {
                         crate::diag::clear_last_error();
@@ -307,15 +307,15 @@ fn on_ptt_up() {
                     record_dictation(&text, res.duration_secs(), app);
                 } else if was_real_attempt {
                     if let Some(app) = APP.get() {
-                        crate::diag::report(app, whimpr_core::InjectionFailure::EmptyTranscript);
+                        crate::diag::report(app, terraflow_core::InjectionFailure::EmptyTranscript);
                     }
                 }
             }
             Err(e) => {
-                eprintln!("[whimpr:win] ASR error: {e}");
+                eprintln!("[terraflow:win] ASR error: {e}");
                 if was_real_attempt {
                     if let Some(app) = APP.get() {
-                        crate::diag::report(app, whimpr_core::InjectionFailure::AsrUnavailable);
+                        crate::diag::report(app, terraflow_core::InjectionFailure::AsrUnavailable);
                     }
                 }
             }
@@ -348,7 +348,7 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
 /// for the rest of the run, indistinguishable from "text isn't typed" with no
 /// visible explanation. Now it reports the failure loudly (once) and keeps
 /// retrying, so recovering (e.g. after whatever was holding a conflicting
-/// global hook closes) doesn't require relaunching WhimprFlow.
+/// global hook closes) doesn't require relaunching TerraFlow.
 fn spawn_hook_thread() {
     std::thread::spawn(|| unsafe {
         let hinst = GetModuleHandleW(None).unwrap_or_default();
@@ -357,10 +357,10 @@ fn spawn_hook_thread() {
             match SetWindowsHookExW(WH_KEYBOARD_LL, Some(hook_proc), hinst, 0) {
                 Ok(h) => break h,
                 Err(_) => {
-                    eprintln!("[whimpr:win] failed to install keyboard hook — retrying…");
+                    eprintln!("[terraflow:win] failed to install keyboard hook — retrying…");
                     if !reported {
                         if let Some(app) = APP.get() {
-                            crate::diag::report(app, whimpr_core::InjectionFailure::HotkeyTapFailed);
+                            crate::diag::report(app, terraflow_core::InjectionFailure::HotkeyTapFailed);
                         }
                         reported = true;
                     }
@@ -369,7 +369,7 @@ fn spawn_hook_thread() {
             }
         };
         if reported {
-            eprintln!("[whimpr:win] keyboard hook recovered — Right Ctrl is live now.");
+            eprintln!("[terraflow:win] keyboard hook recovered — Right Ctrl is live now.");
             crate::diag::clear_last_error();
         }
         let _ = hook; // keeps the hook alive for the lifetime of this thread
@@ -383,9 +383,9 @@ fn spawn_hook_thread() {
 pub fn install(app: AppHandle) {
     let _ = APP.set(app);
     let _ = CLOCK.set(Instant::now());
-    let _ = SETTINGS.set(Mutex::new(whimpr_core::Settings::load(&settings_path())));
-    let _ = DICTIONARY.set(Mutex::new(whimpr_core::DictionaryStore::load(&dict_path())));
-    let _ = STATS.set(Mutex::new(whimpr_core::StatsStore::load(&stats_path())));
+    let _ = SETTINGS.set(Mutex::new(terraflow_core::Settings::load(&settings_path())));
+    let _ = DICTIONARY.set(Mutex::new(terraflow_core::DictionaryStore::load(&dict_path())));
+    let _ = STATS.set(Mutex::new(terraflow_core::StatsStore::load(&stats_path())));
     let _ = OPENAI.set(Mutex::new(None));
     let _ = OLLAMA.set(Mutex::new(None));
     let _ = LOCAL.set(Mutex::new(None));
@@ -395,17 +395,17 @@ pub fn install(app: AppHandle) {
     std::thread::spawn(|| {
         let path = whisper_model_path();
         if !path.exists() {
-            eprintln!("[whimpr:win] ASR model not found at {}", path.display());
+            eprintln!("[terraflow:win] ASR model not found at {}", path.display());
             ASR_MODEL_MISSING.store(true, Ordering::SeqCst);
             return;
         }
-        match whimpr_asr::WhisperEngine::load(&path) {
+        match terraflow_asr::WhisperEngine::load(&path) {
             Ok(engine) => {
                 let _ = ASR.set(Arc::new(engine));
-                eprintln!("[whimpr:win] ASR ready");
+                eprintln!("[terraflow:win] ASR ready");
             }
             Err(e) => {
-                eprintln!("[whimpr:win] ASR load failed: {e}");
+                eprintln!("[terraflow:win] ASR load failed: {e}");
                 ASR_MODEL_MISSING.store(true, Ordering::SeqCst);
             }
         }
@@ -420,14 +420,14 @@ pub fn install(app: AppHandle) {
     });
 
     spawn_hook_thread();
-    eprintln!("[whimpr:win] keyboard hook installed (push-to-talk: Right Ctrl)");
+    eprintln!("[terraflow:win] keyboard hook installed (push-to-talk: Right Ctrl)");
 }
 
-pub fn current_settings() -> whimpr_core::Settings {
+pub fn current_settings() -> terraflow_core::Settings {
     current_settings_inner()
 }
 
-pub fn update_settings(new: whimpr_core::Settings) {
+pub fn update_settings(new: terraflow_core::Settings) {
     if let Some(m) = SETTINGS.get() {
         *m.lock().unwrap() = new.clone();
     }
@@ -447,19 +447,19 @@ pub fn rebuild_providers() {
     let settings = current_settings_inner();
     let model = settings.openai_model;
     let base_url = settings.openai_base_url;
-    let key = keyring::Entry::new("com.whimpr.whimprflow", "openai_api_key")
+    let key = keyring::Entry::new("vip.terrabyte.terraflow", "openai_api_key")
         .ok()
         .and_then(|e| e.get_password().ok())
         .filter(|k| !k.trim().is_empty());
     if let Some(slot) = OPENAI.get() {
         *slot.lock().unwrap() = key.map(|k| {
-            whimpr_cleanup::OpenAiProvider::with_base_url(k, model, Some(base_url))
+            terraflow_cleanup::OpenAiProvider::with_base_url(k, model, Some(base_url))
         });
     }
     // Ollama needs no credential, but the provider filters empty keys, so it
     // gets a placeholder. Ollama ignores the Authorization header entirely.
     if let Some(slot) = OLLAMA.get() {
-        *slot.lock().unwrap() = Some(whimpr_cleanup::OpenAiProvider::with_base_url(
+        *slot.lock().unwrap() = Some(terraflow_cleanup::OpenAiProvider::with_base_url(
             "ollama".to_string(),
             settings.ollama_model,
             Some(settings.ollama_base_url),
@@ -471,10 +471,10 @@ pub fn stats_summary(tz_offset_minutes: i32) -> StatsSummary {
     STATS
         .get()
         .map(|m| m.lock().unwrap().summary(tz_offset_minutes, unix_now()))
-        .unwrap_or_else(|| whimpr_core::StatsStore::default().summary(tz_offset_minutes, unix_now()))
+        .unwrap_or_else(|| terraflow_core::StatsStore::default().summary(tz_offset_minutes, unix_now()))
 }
 
-pub fn history(limit: usize) -> Vec<whimpr_core::HistoryItem> {
+pub fn history(limit: usize) -> Vec<terraflow_core::HistoryItem> {
     STATS.get().map(|m| m.lock().unwrap().history(limit)).unwrap_or_default()
 }
 
@@ -489,7 +489,7 @@ pub fn dictionary_entries() -> Vec<crate::hotkey::DictEntryDto> {
                 .map(|e| crate::hotkey::DictEntryDto {
                     correct: e.correct.clone(),
                     mishears: e.mishears.clone(),
-                    auto: matches!(e.source, whimpr_core::DictSource::Auto),
+                    auto: matches!(e.source, terraflow_core::DictSource::Auto),
                 })
                 .collect()
         })
@@ -499,7 +499,7 @@ pub fn dictionary_entries() -> Vec<crate::hotkey::DictEntryDto> {
 pub fn dictionary_add(correct: String, mishears: Vec<String>) {
     if let Some(m) = DICTIONARY.get() {
         let mut store = m.lock().unwrap();
-        store.add(correct, mishears, whimpr_core::DictSource::Manual);
+        store.add(correct, mishears, terraflow_core::DictSource::Manual);
         let _ = store.save(&dict_path());
     }
 }
@@ -516,7 +516,7 @@ pub fn dictionary_remove(correct: &str) {
 pub fn dictionary_learn(correct: String, mishears: Vec<String>) {
     if let Some(m) = DICTIONARY.get() {
         let mut store = m.lock().unwrap();
-        store.add(correct, mishears, whimpr_core::DictSource::Auto);
+        store.add(correct, mishears, terraflow_core::DictSource::Auto);
         let _ = store.save(&dict_path());
     }
 }

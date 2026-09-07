@@ -160,7 +160,7 @@
 **End-of-speech silence thresholds (dictation UX):** OBSERVED (production VAD guidance):
 - Typical endpoint delay **300–800 ms**; it is usually the single largest contributor to perceived latency.
 - **200 ms** = too aggressive (clips mid-sentence pauses); **800 ms+** = feels sluggish; a **100 ms** change is perceptible.
-- **Recommendation for WhimprFlow:** Because the primary mode is **hold-Fn push-to-talk, key-release IS the endpoint** — no silence timer needed for finalization; run VAD only to (a) trim leading/trailing silence and (b) gate live streaming chunks. For an optional **hands-free / tap-to-toggle** mode, use **min_silence_duration ≈ 600 ms** (balance of responsive vs no mid-thought cutoff), threshold 0.5, speech_pad 150 ms lead. INFERRED (synthesis of the numbers above + push-to-talk semantics).
+- **Recommendation for TerraFlow:** Because the primary mode is **hold-Fn push-to-talk, key-release IS the endpoint** — no silence timer needed for finalization; run VAD only to (a) trim leading/trailing silence and (b) gate live streaming chunks. For an optional **hands-free / tap-to-toggle** mode, use **min_silence_duration ≈ 600 ms** (balance of responsive vs no mid-thought cutoff), threshold 0.5, speech_pad 150 ms lead. INFERRED (synthesis of the numbers above + push-to-talk semantics).
 
 ---
 

@@ -28,11 +28,11 @@ while [ $# -gt 0 ]; do
 done
 
 # Searched, not hard-coded: a --target build lands under target/<triple>/release.
-[ -z "$APP" ] && APP="$(/usr/bin/find "$REPO_ROOT/target" -maxdepth 5 -path "*/release/bundle/macos/WhimprFlow.app" -print -quit 2>/dev/null)"
+[ -z "$APP" ] && APP="$(/usr/bin/find "$REPO_ROOT/target" -maxdepth 5 -path "*/release/bundle/macos/TerraFlow.app" -print -quit 2>/dev/null)"
 [ -z "$DMG" ] && DMG="$(/usr/bin/find "$REPO_ROOT/target" -maxdepth 5 -path "*/release/bundle/dmg/*.dmg" -print -quit 2>/dev/null)"
 
 if [ -z "$APP" ] || [ ! -d "$APP" ]; then
-  echo "No WhimprFlow.app found — build one first." >&2
+  echo "No TerraFlow.app found — build one first." >&2
   exit 1
 fi
 
@@ -139,11 +139,11 @@ if [ -n "$DMG" ] && [ -f "$DMG" ]; then
   MOUNTED="$(mktemp -d)"
   if hdiutil attach "$STAGE/download.dmg" -nobrowse -readonly -mountpoint "$MOUNTED" -quiet; then
     pass "the dmg mounts"
-    DMG_APP="$(/usr/bin/find "$MOUNTED" -maxdepth 2 -name "WhimprFlow.app" -print -quit)"
+    DMG_APP="$(/usr/bin/find "$MOUNTED" -maxdepth 2 -name "TerraFlow.app" -print -quit)"
     if [ -n "$DMG_APP" ]; then
       SOURCE_APP="$DMG_APP"
     else
-      fail "no WhimprFlow.app inside the dmg"
+      fail "no TerraFlow.app inside the dmg"
     fi
   else
     MOUNTED=""
@@ -151,8 +151,8 @@ if [ -n "$DMG" ] && [ -f "$DMG" ]; then
   fi
 fi
 
-cp -R "$SOURCE_APP" "$STAGE/WhimprFlow.app"
-INSTALLED="$STAGE/WhimprFlow.app"
+cp -R "$SOURCE_APP" "$STAGE/TerraFlow.app"
+INSTALLED="$STAGE/TerraFlow.app"
 xattr -w com.apple.quarantine "0083;00000000;Safari;" "$INSTALLED" 2>/dev/null
 
 ASSESS="$(spctl --assess --type execute --verbose=4 "$INSTALLED" 2>&1)"
@@ -172,7 +172,7 @@ fi
 # Being allowed to launch and actually launching are different questions: a
 # bundle can pass assessment and still die on a bad entitlement. Run this one
 # without the quarantine flag so it stays a launch test.
-LAUNCH_COPY="$STAGE/launch/WhimprFlow.app"
+LAUNCH_COPY="$STAGE/launch/TerraFlow.app"
 mkdir -p "$STAGE/launch"
 cp -R "$SOURCE_APP" "$LAUNCH_COPY"
 xattr -cr "$LAUNCH_COPY" 2>/dev/null

@@ -1,15 +1,15 @@
-# WhimprFlow — Cargo workspace root.
+# TerraFlow — Cargo workspace root.
 # Members are added as each crate is scaffolded (a workspace may only list dirs that exist).
 [workspace]
 resolver = "2"
 members = [
-    "crates/whimpr-ipc",
-    "crates/whimpr-core",
-    "crates/whimpr-audio",
-    "crates/whimpr-asr",
-    "crates/whimpr-cleanup",
-    "crates/whimpr-llm-worker",
-    "crates/whimpr-sidecar",
+    "crates/terraflow-ipc",
+    "crates/terraflow-core",
+    "crates/terraflow-audio",
+    "crates/terraflow-asr",
+    "crates/terraflow-cleanup",
+    "crates/terraflow-llm-worker",
+    "crates/terraflow-sidecar",
     "src-tauri",
 ]
 
@@ -18,7 +18,7 @@ version = "0.1.1"
 edition = "2021"
 rust-version = "1.82"
 license = "MIT"
-authors = ["WhimprFlow"]
+authors = ["TerraFlow"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

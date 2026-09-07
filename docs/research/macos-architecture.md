@@ -1,6 +1,6 @@
 # Track: v2:98e167c862feb385d3eea400a55a53df372e701dfd27f5a60fd0c6098f73fd39
 
-## TRACK: macOS app architecture for WhimprFlow (target: M4 Pro, 24GB, macOS 15.7.3 Sequoia)
+## TRACK: macOS app architecture for TerraFlow (target: M4 Pro, 24GB, macOS 15.7.3 Sequoia)
 
 Confidence tags: **[OBS]** = observed with source; **[INF]** = inferred/educated engineering guess. macOS-15-specific caveats noted where relevant. macOS-26-only APIs deliberately excluded.
 
@@ -33,7 +33,7 @@ Confidence tags: **[OBS]** = observed with source; **[INF]** = inferred/educated
 - **IME conflicts:** synthesizing raw Unicode while a CJK/IME composition window is open corrupts the composition; must not type into an active IME buffer. **[INF]**
 - Works even where paste is blocked at the app level (no pasteboard needed), but is still swallowed by true secure-event-input fields. **[INF]**
 
-**RECOMMENDED HYBRID STRATEGY & FALLBACK ORDER (for WhimprFlow):** **[INF, synthesized]**
+**RECOMMENDED HYBRID STRATEGY & FALLBACK ORDER (for TerraFlow):** **[INF, synthesized]**
 1. **Pre-check secure input:** call `IsSecureEventInputEnabled()` (Carbon). If true → do NOT paste (will fail); either type via `keyboardSetUnicodeString` or surface "secure field, copied to clipboard" toast. **[OBS this API exists]**
 2. **Try AX insert** (`kAXSelectedTextAttribute` on focused element) when the focused element's role is a supported text role AND the bundle-id is not a known-bad list (terminals, browsers, Electron). Fast, clean, no clipboard.
 3. **Else clipboard-paste with full save/restore** (all pasteboard types + changeCount), the universal default. Restore original clipboard after ~250ms.
@@ -53,14 +53,14 @@ Confidence tags: **[OBS]** = observed with source; **[INF]** = inferred/educated
   - Build an extended `CFRange` (e.g. **200 chars before and after** caret), wrap with `AXValueCreate(.cfRange, &range)`, pass to `kAXStringForRangeParameterizedAttribute` via `AXUIElementCopyParameterizedAttributeValue` → gets surrounding text for LLM context.
   - `kAXVisibleCharacterRangeAttribute` → all currently-visible text as an alternative.
   - This is exactly the "context awareness" Wispr Flow does ("reading on-screen text" cited as a reason for its ~800MB RAM). **[OBS]** (getvoibe review) — but AX gives it for free without screen-recording permission.
-- **Bundle-id → tone/mode mapping:** VoiceInk's "Power Mode" = "intelligent app detection automatically applies pre-configured settings based on the app/URL you're on"; detects frontmost bundle-id and (for browsers) the active URL to switch prompt/formatting. **[OBS]** (github.com/Beingpax/VoiceInk). URL extraction from browsers is itself via AX (`kAXWebAreaRole` / address-bar value) or per-browser AppleScript. **[INF]** WhimprFlow: map bundle-id → tone (e.g. `com.apple.dt.Xcode`/terminals→"code, verbatim"; `com.tinyspeck.slackmacgap`→"casual chat"; `com.apple.mail`→"formal email"). **[INF]**
+- **Bundle-id → tone/mode mapping:** VoiceInk's "Power Mode" = "intelligent app detection automatically applies pre-configured settings based on the app/URL you're on"; detects frontmost bundle-id and (for browsers) the active URL to switch prompt/formatting. **[OBS]** (github.com/Beingpax/VoiceInk). URL extraction from browsers is itself via AX (`kAXWebAreaRole` / address-bar value) or per-browser AppleScript. **[INF]** TerraFlow: map bundle-id → tone (e.g. `com.apple.dt.Xcode`/terminals→"code, verbatim"; `com.tinyspeck.slackmacgap`→"casual chat"; `com.apple.mail`→"formal email"). **[INF]**
 
 ---
 
 ### (c) FLOATING BAR WINDOW
 
 **Window class & flags** **[OBS]** (cindori.com floating-panel; fazm.ai; apple docs):
-- Subclass **`NSPanel`** with `styleMask = [.nonactivatingPanel, .fullSizeContentView, .borderless]` (add `.titled/.resizable` only if needed). `.nonactivatingPanel` = clicking the panel does NOT activate WhimprFlow / does not steal focus from the user's app — essential for a dictation overlay.
+- Subclass **`NSPanel`** with `styleMask = [.nonactivatingPanel, .fullSizeContentView, .borderless]` (add `.titled/.resizable` only if needed). `.nonactivatingPanel` = clicking the panel does NOT activate TerraFlow / does not steal focus from the user's app — essential for a dictation overlay.
 - `isFloatingPanel = true`; `becomesKeyOnlyIfNeeded = true`; `hidesOnDeactivate = false`; `isMovableByWindowBackground = true` (for drag-to-reposition). `backgroundColor = .clear`, `isOpaque = false`, `hasShadow = true`. Host SwiftUI via `NSHostingView`. **[OBS/INF]**
 - **Window level** (`NSWindow.Level`, raw values): `.normal=0`, `.floating=3`, `.modalPanel=8`, `.dock=20`, `.mainMenu=24`, `.statusBar=25`, `.popUpMenu=101`, `.screenSaver=101`. **[OBS]** (jameshfisher.com; cocoadev). Use **`.statusBar` (25)** to sit above the menu bar; `.floating` (3) if you want it below the menu bar. Wispr's pill sits at bottom so `.floating` or a custom level between dock and mainMenu is fine. **[INF]**
 - **Float over full-screen apps / all Spaces:** `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]`. `.canJoinAllSpaces` (without it the panel is bound to its origin Space); `.fullScreenAuxiliary` required (macOS Sonoma+) to appear while another app is in native full-screen. **[OBS]**
@@ -85,7 +85,7 @@ Confidence tags: **[OBS]** = observed with source; **[INF]** = inferred/educated
 **Menu bar:** **[OBS]** (mjtsai; steipete.me; orchetect/MenuBarExtraAccess)
 - Two options: SwiftUI **`MenuBarExtra`** (macOS 13+) with `.menuBarExtraStyle(.window)` for a custom popover panel, OR AppKit **`NSStatusItem`** (`NSStatusBar.system.statusItem(withLength:)`).
 - **MenuBarExtra limitations on macOS 15 (important):** no 1st-party API to get/set menu open state, no access to underlying `NSStatusItem` or the popup's `NSWindow`, button limited to image/text (no custom UI), and **`SettingsLink` is unreliable inside MenuBarExtra**. Menu-bar apps are treated as background/accessory apps → activation-policy juggling and timing delays needed to show Settings/onboarding windows. **[OBS]**
-- **Recommendation:** use **`NSStatusItem`** directly (or `MenuBarExtra` + the `MenuBarExtraAccess` shim) for the control WhimprFlow needs (custom icon states for idle/recording, attaching an `NSPanel`). Set `NSApplication` `activationPolicy = .accessory` (no Dock icon). **[INF]**
+- **Recommendation:** use **`NSStatusItem`** directly (or `MenuBarExtra` + the `MenuBarExtraAccess` shim) for the control TerraFlow needs (custom icon states for idle/recording, attaching an `NSPanel`). Set `NSApplication` `activationPolicy = .accessory` (no Dock icon). **[INF]**
 
 **Launch at login:** **[OBS]** (theevilbit smappservice; nilcoalescing)
 - **`SMAppService.mainApp.register()`** (macOS 13+, ServiceManagement), `.unregister()` to disable; check `.status` (`.enabled`). Replaces deprecated `SMLoginItemSetEnabled`. Must be **off by default + explicit user toggle** (App Review rule). **[OBS]**
@@ -95,7 +95,7 @@ Confidence tags: **[OBS]** = observed with source; **[INF]** = inferred/educated
 - Add via **SPM** `https://github.com/sparkle-project/Sparkle`, version rule 2.x.
 - Signing: **EdDSA (ed25519)** signatures; `./bin/generate_keys` stores private key in login Keychain, prints public key → embed as `SUPublicEDKey` in Info.plist. `generate_appcast` builds the `appcast.xml` from a folder of zip/dmg archives. **[OBS]**
 - Info.plist keys: `SUFeedURL` (HTTPS appcast), `SUPublicEDKey`, `SUEnableAutomaticChecks`. **[INF/OBS]**
-- **Sandbox:** if sandboxed, Sparkle ships two XPC services — `Installer.xpc` (install outside sandbox) and `Downloader.xpc` (network). But WhimprFlow needs AX/CGEventTap which require **sandbox OFF** anyway, so distribute Developer-ID-signed + notarized outside the App Store; Sparkle then works without the XPC dance. **[OBS/INF]**
+- **Sandbox:** if sandboxed, Sparkle ships two XPC services — `Installer.xpc` (install outside sandbox) and `Downloader.xpc` (network). But TerraFlow needs AX/CGEventTap which require **sandbox OFF** anyway, so distribute Developer-ID-signed + notarized outside the App Store; Sparkle then works without the XPC dance. **[OBS/INF]**
 
 ---
 
@@ -106,7 +106,7 @@ Three TCC permissions required. Deep-link URLs verified current on macOS 15.2 Se
 | Permission | Check (no prompt) | Request (prompt) | Info.plist / notes | Deep link |
 |---|---|---|---|---|
 | **Microphone** | `AVCaptureDevice.authorizationStatus(for: .audio)` → `.authorized/.denied/.notDetermined/.restricted` | `AVCaptureDevice.requestAccess(for: .audio){}` (async, shows OS dialog once) | `NSMicrophoneUsageDescription` required or crash | `x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone` |
-| **Accessibility** | `AXIsProcessTrusted()` → Bool | `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true])` — shows "WhimprFlow would like to control this computer using accessibility features" | needed for AX text I/O + posting CGEvents + NSEvent global monitor | `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility` |
+| **Accessibility** | `AXIsProcessTrusted()` → Bool | `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true])` — shows "TerraFlow would like to control this computer using accessibility features" | needed for AX text I/O + posting CGEvents + NSEvent global monitor | `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility` |
 | **Input Monitoring** | `IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)` → `.granted/.denied/.unknown` (or `CGPreflightListenEventAccess()`) | `IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)` (or `CGRequestListenEventAccess()`) | needed for **CGEventTap** (global key listen) | `x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent` |
 
 **Which permission for which key API (critical, "weird historical" split):** **[OBS]** (danielraffel.me; Apple forums)
@@ -115,7 +115,7 @@ Three TCC permissions required. Deep-link URLs verified current on macOS 15.2 Se
 - foxsay exploits this: uses `NSEvent.addGlobalMonitorForEvents()` for the hotkey so it needs **no Accessibility just to detect** the key (Accessibility only needed for the paste step). **[OBS]** speak2/parrote/vox use CGEventTap (need Input Monitoring + Accessibility). **[OBS]**
 
 **App-restart-after-grant problem:** **[OBS]** (nachtimwald.com; macworld)
-- **Input Monitoring changes DO NOT take effect until the app is fully quit (Cmd-Q) and relaunched.** **[OBS]** — must prompt "Please quit and reopen WhimprFlow."
+- **Input Monitoring changes DO NOT take effect until the app is fully quit (Cmd-Q) and relaunched.** **[OBS]** — must prompt "Please quit and reopen TerraFlow."
 - Accessibility usually goes live immediately, but TCC DB corruption / stale grants sometimes require relaunch or `tccutil reset Accessibility`. **[OBS]**
 - Poll grant state on a timer during onboarding and auto-advance / offer a "Relaunch now" button. **[INF, standard pattern]**
 

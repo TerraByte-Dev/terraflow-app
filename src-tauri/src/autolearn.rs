@@ -1,4 +1,4 @@
-//! Auto-learn: after WhimprFlow pastes dictated text, watch the focused text field
+//! Auto-learn: after TerraFlow pastes dictated text, watch the focused text field
 //! for a few seconds. If the user corrects a single distinctive word (typically a
 //! mis-heard name), diff it out and add it to the dictionary — so next time ASR/
 //! cleanup spell it right. This is the signal source Wispr's ✨ sparkle needs.
@@ -141,7 +141,7 @@ mod imp {
             unsafe { CFRelease(holder.0) };
             let Some(after) = after else { return };
             if let Some((mishear, correct)) = super::detect_correction(&inserted, &after) {
-                eprintln!("[whimpr] ✨ auto-learned: \"{mishear}\" -> \"{correct}\"");
+                eprintln!("[terraflow] ✨ auto-learned: \"{mishear}\" -> \"{correct}\"");
                 crate::hotkey::dictionary_learn(correct, vec![mishear]);
             }
         });
