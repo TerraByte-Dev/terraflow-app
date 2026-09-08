@@ -177,6 +177,12 @@ struct StatusReport {
     has_anthropic_key: bool,
 }
 
+/// Input devices for the Settings picker, system default first.
+#[tauri::command]
+fn list_input_devices() -> Vec<String> {
+    terraflow_audio::list_input_devices()
+}
+
 #[tauri::command]
 fn get_status() -> StatusReport {
     let p = permissions::snapshot();
@@ -318,7 +324,8 @@ pub fn run() {
             request_microphone,
             request_accessibility,
             request_input_monitoring,
-            set_api_key
+            set_api_key,
+            list_input_devices
         ])
         .setup(|app| {
             // Regular app: shows in the Dock with a normal, focusable main window.

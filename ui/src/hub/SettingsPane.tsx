@@ -6,6 +6,7 @@ import {
   requestAccessibility,
   requestInputMonitoring,
   requestMicrophone,
+  listInputDevices,
   setApiKey,
   type CleanupLevel,
   type CleanupMode,
@@ -241,6 +242,62 @@ function Field({
   );
 }
 
+// A virtual bus fed by nothing sounds exactly like a broken microphone, and
+// that is the single most likely reason dictation "does nothing" on a machine
+// with Voicemeeter or VB-Cable installed. So the picker says which entries are
+// loopback buses rather than listing thirteen names and wishing you luck.
+function deviceHint(name: string): string | null {
+  if (/voicemeeter/i.test(name)) return "Voicemeeter bus — silent unless you route audio into it";
+  if (/^cable output|vb-audio/i.test(name)) return "VB-Cable — silent unless an app outputs to CABLE Input";
+  if (/steam streaming/i.test(name)) return "Steam virtual device";
+  if (/nvidia/i.test(name)) return "NVIDIA virtual device";
+  return null;
+}
+
+function InputDeviceRow({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const [devices, setDevices] = useState<string[]>([]);
+  useEffect(() => {
+    void listInputDevices().then(setDevices);
+  }, []);
+  const hint = value ? deviceHint(value) : null;
+
+  return (
+    <Card style={{ marginBottom: 16 }}>
+      <SectionTitle sub="Which device dictation listens to. The system default is often a silent virtual bus on a machine running Voicemeeter or VB-Cable — pick your real mic explicitly.">
+        Input
+      </SectionTitle>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        style={{ width: "100%", padding: "8px 10px", fontFamily: font.mono, fontSize: 12 }}
+      >
+        <option value="">System default</option>
+        {devices.map((d) => (
+          <option key={d} value={d}>
+            {d}
+            {deviceHint(d) ? "  ·  virtual" : ""}
+          </option>
+        ))}
+      </select>
+      {hint && (
+        <div style={{ marginTop: 8, fontSize: 12, color: theme.warn }}>
+          {hint}. Fine if that is deliberate — it is how you capture a call.
+        </div>
+      )}
+      <div style={{ marginTop: 10, fontSize: 12, color: theme.textMuted, lineHeight: 1.5 }}>
+        To transcribe a Discord / Meet / speakerphone call, point this at a loopback bus and route
+        that call's audio into it. A mic entry captures only your voice.
+      </div>
+    </Card>
+  );
+}
+
 function KeyRow({ k, what, live }: { k: string; what: string; live?: boolean }) {
   return (
     <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
@@ -429,6 +486,11 @@ export function SettingsPane({
           />
         </div>
       </Card>
+
+      <InputDeviceRow
+        value={settings.input_device ?? ""}
+        onChange={(v) => onChange({ ...settings, input_device: v })}
+      />
 
       {IS_WINDOWS ? (
         <Card style={{ marginBottom: 16 }}>

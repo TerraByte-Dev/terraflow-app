@@ -245,7 +245,8 @@ fn on_ptt_down() {
     }
     let _ = now_ms();
     emit_bar("recording");
-    std::thread::spawn(|| match terraflow_audio::start(|_: &[f32]| {}) {
+    let dev = current_settings_inner().input_device;
+    std::thread::spawn(move || match terraflow_audio::start(Some(dev), |_: &[f32]| {}) {
         Ok(handle) => {
             *CAPTURE.get_or_init(|| Mutex::new(None)).lock().unwrap() = Some(handle);
         }

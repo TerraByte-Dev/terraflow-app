@@ -17,6 +17,8 @@ export interface Settings {
   // model — a reasoning model spends its whole budget in <think> and returns "".
   ollama_model: string;
   ollama_base_url: string;
+  // Input device by name; empty means the system default.
+  input_device: string;
   sound_on_start: boolean;
   // Tauri accelerator that toggles hands-free (locked) dictation — press once to
   // start talking with no key held, again to stop. Default "CmdOrCtrl+Shift+Space".
@@ -95,8 +97,17 @@ export const DEFAULT_SETTINGS: Settings = {
   sound_on_start: true,
   ollama_model: "terraflow-cleanup",
   ollama_base_url: "http://localhost:11434/v1",
+  input_device: "",
   hands_free_hotkey: "CmdOrCtrl+Shift+Space",
 };
+
+export async function listInputDevices(): Promise<string[]> {
+  try {
+    return await invoke<string[]>("list_input_devices");
+  } catch {
+    return [];
+  }
+}
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");

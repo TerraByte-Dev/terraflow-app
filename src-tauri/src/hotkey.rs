@@ -461,7 +461,7 @@ mod imp {
                 let app_thread = app.clone();
                 std::thread::spawn(move || {
                     let app_cb = app_thread.clone();
-                    match terraflow_audio::start(move |bars| {
+                    match terraflow_audio::start(Some(current_settings().input_device), move |bars| {
                         let _ = app_cb.emit_to(
                             OVERLAY_LABEL,
                             "terraflow://audio/waveform",

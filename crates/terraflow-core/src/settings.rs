@@ -51,6 +51,14 @@ pub struct Settings {
     /// another host or port.
     #[serde(default = "default_ollama_base_url")]
     pub ollama_base_url: String,
+    /// Input device to capture from, by name. Empty means the system default.
+    ///
+    /// Not merely a nicety: on a box running Voicemeeter or VB-Cable the system
+    /// default is usually a silent virtual bus, and capturing it is
+    /// indistinguishable from a dead microphone. It is also how you point
+    /// TerraFlow at a loopback bus to transcribe a call.
+    #[serde(default)]
+    pub input_device: String,
     /// Play the record-start ping.
     pub sound_on_start: bool,
     /// The global hotkey that toggles HANDS-FREE (locked) dictation — press once
@@ -90,6 +98,7 @@ impl Default for Settings {
             anthropic_model: "claude-haiku-4-5".to_string(),
             ollama_model: default_ollama_model(),
             ollama_base_url: default_ollama_base_url(),
+            input_device: String::new(),
             sound_on_start: true,
             hands_free_hotkey: default_hands_free_hotkey(),
         }

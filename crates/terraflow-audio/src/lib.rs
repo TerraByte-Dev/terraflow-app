@@ -65,12 +65,37 @@ impl Drop for CaptureHandle {
     }
 }
 
-/// Start capturing from the default input device.
+/// Every input device WASAPI can see, by name, with the system default first.
+///
+/// This exists because "the default input device" is a bad assumption on a real
+/// Windows box: a machine running Voicemeeter or VB-Cable typically has a silent
+/// virtual bus as its default, and capturing it looks identical to a broken mic.
+pub fn list_input_devices() -> Vec<String> {
+    let host = cpal::default_host();
+    let default = host.default_input_device().and_then(|d| d.name().ok());
+    let mut names: Vec<String> = host
+        .input_devices()
+        .map(|it| it.filter_map(|d| d.name().ok()).collect())
+        .unwrap_or_default();
+    names.sort();
+    names.dedup();
+    if let Some(d) = default {
+        names.retain(|n| n != &d);
+        names.insert(0, d);
+    }
+    names
+}
+
+/// Start capturing.
+///
+/// `device_name` picks an input by name; empty (or a name that no longer exists,
+/// e.g. an unplugged USB mic) falls back to the system default so capture never
+/// hard-fails on a stale setting.
 ///
 /// `on_bars` is called ~30x/second with `WAVE_BARS` RMS levels in `[0, 1]`
 /// (oldest→newest), from the audio thread. Returns once the stream is playing (so
 /// a microphone-permission failure surfaces here, not silently).
-pub fn start<F>(on_bars: F) -> anyhow::Result<CaptureHandle>
+pub fn start<F>(device_name: Option<String>, on_bars: F) -> anyhow::Result<CaptureHandle>
 where
     F: Fn(&[f32]) + Send + 'static,
 {
@@ -79,13 +104,25 @@ where
 
     let join = std::thread::spawn(move || -> Option<CaptureResult> {
         let host = cpal::default_host();
-        let device = match host.default_input_device() {
+        let wanted = device_name.filter(|n| !n.trim().is_empty());
+        let picked = wanted.as_ref().and_then(|want| {
+            host.input_devices().ok().and_then(|mut it| {
+                it.find(|d| d.name().map(|n| &n == want).unwrap_or(false))
+            })
+        });
+        if let (Some(want), None) = (wanted.as_ref(), picked.as_ref()) {
+            eprintln!("[terraflow-audio] input device {want:?} not found — falling back to the system default");
+        }
+        let device = match picked.or_else(|| host.default_input_device()) {
             Some(d) => d,
             None => {
                 let _ = ready_tx.send(Err(anyhow::anyhow!("no default input device")));
                 return None;
             }
         };
+        if let Ok(n) = device.name() {
+            eprintln!("[terraflow-audio] capturing from {n:?}");
+        }
         let supported = match device.default_input_config() {
             Ok(c) => c,
             Err(e) => {
