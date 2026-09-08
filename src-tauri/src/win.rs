@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::ProcessStatus::GetModuleBaseNameW;
@@ -32,6 +32,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     HHOOK, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 
+use terraflow_core::state::timing;
 use terraflow_core::{AsrEngine, CleanupContext, CleanupMode, CleanupProvider, StatsSummary};
 
 const OVERLAY_LABEL: &str = "terraflow_bar";
@@ -41,6 +42,30 @@ const PTT_VK: u16 = VK_RCONTROL.0;
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static CLOCK: OnceLock<Instant> = OnceLock::new();
 static RECORDING: AtomicBool = AtomicBool::new(false);
+
+/// Push-to-talk state. Windows does not route through the shared state machine
+/// in terraflow-core (that port is still open work), so the *wiring* lives here
+/// — but the POLICY does not: every threshold below comes from
+/// `terraflow_core::state::timing`, so hold/tap/double-tap behave the same on
+/// both platforms and only have to be tuned in one place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ptt {
+    /// Nothing happening.
+    Idle,
+    /// Key is down; still deciding whether this is a hold or a tap.
+    Holding { down_at: u64 },
+    /// Released quickly. Capture is STILL RUNNING while we wait to see if a
+    /// second tap arrives — that is what makes the audio continuous across a
+    /// double-tap instead of losing the gap between the two presses.
+    PendingTap { since: u64 },
+    /// Hands-free. Capture continues with no key held; the next tap ends it.
+    Locked,
+}
+
+static PTT: Mutex<Ptt> = Mutex::new(Ptt::Idle);
+/// Set when a key-down has already been fully handled (it locked, or it ended a
+/// lock), so the key-up that follows it is not also acted on.
+static SWALLOW_UP: AtomicBool = AtomicBool::new(false);
 /// Set once at startup if no Whisper model file exists on disk at all —
 /// distinct from "still loading". Mirrors the macOS flag in `hotkey.rs`.
 static ASR_MODEL_MISSING: AtomicBool = AtomicBool::new(false);
@@ -98,6 +123,15 @@ fn emit_bar(state: &'static str) {
             state: &'static str,
         }
         let _ = app.emit_to(OVERLAY_LABEL, "terraflow://flowbar/state", P { state });
+
+        // Click-through at rest, clickable while there is something to click.
+        // The overlay floats over every window, so an idle chip that can eat a
+        // click is a bug; but once Stop/X are on screen they have to be
+        // reachable. Toggling per state gets both.
+        let interactive = matches!(state, "recording" | "locked" | "error");
+        if let Some(w) = app.get_webview_window(OVERLAY_LABEL) {
+            let _ = w.set_ignore_cursor_events(!interactive);
+        }
     }
 }
 
@@ -239,12 +273,11 @@ fn record_dictation(text: &str, duration_secs: f32, app: Option<String>) {
 
 // ── The push-to-talk pipeline ───────────────────────────────────────────────────
 
-fn on_ptt_down() {
+/// Open the mic and start buffering. Idempotent via RECORDING.
+fn begin_capture() {
     if RECORDING.swap(true, Ordering::SeqCst) {
         return; // already recording
     }
-    let _ = now_ms();
-    emit_bar("recording");
     let dev = current_settings_inner().input_device;
     std::thread::spawn(move || match terraflow_audio::start(Some(dev), |_: &[f32]| {}) {
         Ok(handle) => {
@@ -254,7 +287,90 @@ fn on_ptt_down() {
     });
 }
 
+/// Drop the buffered audio without transcribing — a lone tap that never became
+/// a double-tap, so the user never actually asked for anything.
+fn discard_capture() {
+    if !RECORDING.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    let handle = CAPTURE.get().and_then(|slot| slot.lock().unwrap().take());
+    std::thread::spawn(move || {
+        drop(handle.and_then(|h| h.stop()));
+    });
+}
+
+fn on_ptt_down() {
+    let now = now_ms();
+    let mut st = PTT.lock().unwrap();
+    match *st {
+        // Second tap inside the window: lock hands-free. Capture has been
+        // running since the first tap, so nothing is lost in the gap.
+        Ptt::PendingTap { since } if now.saturating_sub(since) <= timing::DOUBLE_TAP_MS => {
+            *st = Ptt::Locked;
+            SWALLOW_UP.store(true, Ordering::SeqCst);
+            emit_bar("locked");
+            eprintln!("[terraflow:win] hands-free ON — tap Right Ctrl again to stop");
+        }
+        // A tap while locked ends the session and transcribes it.
+        Ptt::Locked => {
+            *st = Ptt::Idle;
+            SWALLOW_UP.store(true, Ordering::SeqCst);
+            drop(st);
+            eprintln!("[terraflow:win] hands-free OFF — finalizing");
+            finalize_capture();
+        }
+        // Stale pending tap: treat this as a fresh press, reusing the capture
+        // that is already open.
+        Ptt::PendingTap { .. } => {
+            *st = Ptt::Holding { down_at: now };
+            emit_bar("recording");
+        }
+        Ptt::Idle => {
+            *st = Ptt::Holding { down_at: now };
+            drop(st);
+            emit_bar("recording");
+            begin_capture();
+        }
+        Ptt::Holding { .. } => {} // key repeat
+    }
+}
+
 fn on_ptt_up() {
+    if SWALLOW_UP.swap(false, Ordering::SeqCst) {
+        return; // this up belongs to a press that already did its work
+    }
+    let now = now_ms();
+    let mut st = PTT.lock().unwrap();
+    match *st {
+        Ptt::Locked => return, // hands-free: the key is not holding anything
+        Ptt::Holding { down_at } if now.saturating_sub(down_at) < timing::HOLD_MIN_MS => {
+            // Too short to be a hold. Keep capturing and wait out the
+            // double-tap window; if no second tap lands, a timer discards it.
+            *st = Ptt::PendingTap { since: now };
+            drop(st);
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(timing::DOUBLE_TAP_MS + 20));
+                let mut st = PTT.lock().unwrap();
+                if matches!(*st, Ptt::PendingTap { since } if since == now) {
+                    *st = Ptt::Idle;
+                    drop(st);
+                    discard_capture();
+                    emit_bar("idle");
+                }
+            });
+            return;
+        }
+        Ptt::Holding { .. } => {
+            *st = Ptt::Idle;
+            drop(st);
+        }
+        Ptt::Idle | Ptt::PendingTap { .. } => return,
+    }
+    finalize_capture();
+}
+
+/// Stop the mic, transcribe, clean up and paste.
+fn finalize_capture() {
     if !RECORDING.swap(false, Ordering::SeqCst) {
         return; // wasn't recording
     }
@@ -440,9 +556,37 @@ pub fn update_settings(new: terraflow_core::Settings) {
 /// driver does not route through the shared `handle_input` state machine the
 /// macOS layer uses, so these are inert here for now — the pill's Stop/✕ buttons
 /// are wired on macOS (Publik Test 2); a Windows equivalent is separate work.
-pub fn stop_dictation() {}
-pub fn cancel_dictation() {}
-pub fn trigger_hands_free() {}
+/// Pill Stop (red square): finalize whatever is recording, in either mode.
+pub fn stop_dictation() {
+    *PTT.lock().unwrap() = Ptt::Idle;
+    finalize_capture();
+}
+
+/// Pill X / Esc: throw the audio away without transcribing.
+pub fn cancel_dictation() {
+    *PTT.lock().unwrap() = Ptt::Idle;
+    discard_capture();
+    emit_bar("cancelled");
+    emit_bar("idle");
+}
+
+/// Toggle hands-free from a global shortcut, without the double-tap.
+pub fn trigger_hands_free() {
+    let mut st = PTT.lock().unwrap();
+    match *st {
+        Ptt::Locked => {
+            *st = Ptt::Idle;
+            drop(st);
+            finalize_capture();
+        }
+        _ => {
+            *st = Ptt::Locked;
+            drop(st);
+            begin_capture();
+            emit_bar("locked");
+        }
+    }
+}
 
 pub fn rebuild_providers() {
     let settings = current_settings_inner();

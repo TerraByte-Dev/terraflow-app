@@ -43,10 +43,6 @@ const LEVELS: { value: CleanupLevel; label: string; hint: string }[] = [
   { value: "high", label: "High", hint: "Rewrite for brevity and polish." },
 ];
 
-// win.rs stubs trigger_hands_free(), stop_dictation() and cancel_dictation() to
-// empty fns — the Windows driver never routes through the shared state machine
-// the macOS layer uses. So on Windows the hands-free hotkey does nothing, and
-// offering a recorder for it is the UI telling a lie. Show the truth instead.
 const IS_WINDOWS = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
 
 function SectionTitle({ children, sub }: { children: React.ReactNode; sub?: string }) {
@@ -492,24 +488,22 @@ export function SettingsPane({
         onChange={(v) => onChange({ ...settings, input_device: v })}
       />
 
-      {IS_WINDOWS ? (
+      {IS_WINDOWS && (
         <Card style={{ marginBottom: 16 }}>
-          <SectionTitle sub="Hold Right Ctrl, speak, release. That is the whole interface on Windows today.">
-            Keys
-          </SectionTitle>
+          <SectionTitle sub="Push-to-talk is Right Ctrl and is not configurable yet.">Keys</SectionTitle>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 12.5 }}>
-            <KeyRow k="Right Ctrl" what="Hold to record. Release to transcribe, clean up and paste at the cursor." live />
-            <KeyRow k="Hands-free toggle" what="Not wired on Windows — trigger_hands_free() is a stub in win.rs." />
-            <KeyRow k="Esc to cancel" what="Not wired on Windows. Release Right Ctrl and delete the text instead." />
-            <KeyRow k="Pill Stop / X buttons" what="Not wired on Windows. They are live on macOS only." />
+            <KeyRow k="Right Ctrl (hold)" what="Record while held. Release to transcribe, clean up and paste at the cursor." live />
+            <KeyRow k="Right Ctrl x2" what="Double-tap to lock hands-free — keeps recording with nothing held. Tap once more to stop and transcribe." live />
+            <KeyRow k="Right Ctrl (single tap)" what="Does nothing, on purpose. A stray brush of the key should not dictate silence." live />
+            <KeyRow k="Pill Stop / X" what="Stop finalizes; X discards. The overlay is click-through, so use the hotkey or these settings." live />
           </div>
         </Card>
-      ) : (
-        <HandsFreeHotkeyRow
-          value={settings.hands_free_hotkey ?? ""}
-          onChange={(accelerator) => onChange({ ...settings, hands_free_hotkey: accelerator })}
-        />
       )}
+
+      <HandsFreeHotkeyRow
+        value={settings.hands_free_hotkey ?? ""}
+        onChange={(accelerator) => onChange({ ...settings, hands_free_hotkey: accelerator })}
+      />
 
       <Card>
         <SectionTitle sub="Grant these to TerraFlow — dots update automatically within a few seconds.">

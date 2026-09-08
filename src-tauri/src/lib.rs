@@ -77,9 +77,8 @@ fn build_overlay(app: &tauri::App) -> tauri::Result<WebviewWindow> {
     .resizable(false)
     .visible(true)
     .build()?;
-    // Click-through. The pill's Stop/X buttons are stubs on Windows (see
-    // win.rs), so an overlay that can catch a click can only ever steal one
-    // from the window underneath. Drop this line if those get wired up.
+    // Start click-through; win.rs::emit_bar flips this per bar state so the
+    // resting chip never eats a click but Stop/X stay reachable while visible.
     #[cfg(target_os = "windows")]
     let _ = overlay.set_ignore_cursor_events(true);
     position_overlay(&overlay);
